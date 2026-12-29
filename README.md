@@ -45,7 +45,15 @@ Every item includes a **Panda Safety Inspection** panel showing:
 
 ---
 
-## Build & Install (~15 seconds)
+## Download & Install (DMG — Easiest)
+
+1. Go to the [Releases page](https://github.com/gunzaj/trash-panda/releases/latest) and download **`TrashPanda-v*.dmg`**.
+2. Double-click the `.dmg` file and drag **TrashPanda** into **Applications**.
+3. **First launch:** Because this free open-source build is ad-hoc signed (no paid Apple Developer notarization), macOS may block it once. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+---
+
+## Build from Source (~15 seconds)
 
 1. Clone or download this repository:
    ```bash
