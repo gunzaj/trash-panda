@@ -175,7 +175,7 @@ struct SniffTestView: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(TPTheme.cardSurface))
         .overlay(alignment: .topTrailing) { if isTop { stamp("Toss", color: TPTheme.acid, tilt: 8, show: x / 90) } }
         .overlay(alignment: .topLeading) { if isTop { stamp("Keep", color: TPTheme.sky, tilt: -8, show: -x / 90) } }
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(TPTheme.soot.opacity(0.16), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(TPTheme.cardHoverBorder, lineWidth: 1))
         .scaleEffect(eaten ? 0.12 : 1 - CGFloat(depth) * 0.045)
         .rotationEffect(.degrees(isTop ? Double(x) / 26 : Double(depth) * (depth == 1 ? 2.2 : -1.6)))
         .offset(x: x, y: (isTop ? session.offset.height : 0) + CGFloat(depth) * 13)

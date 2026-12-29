@@ -17,7 +17,8 @@ struct OverviewView: View {
                     if viewModel.isScanning {
                         Button("Stop sniffing") { viewModel.cancelScan() }
                             .buttonStyle(ChunkyButtonStyle())
-                    } else {
+                    } else if viewModel.safeTotalBytes > 0 {
+                        // With nothing to feed him, the stage shows this button instead.
                         Button { viewModel.startScan() } label: {
                             Label("Sniff again", systemImage: "arrow.clockwise")
                         }
@@ -147,7 +148,7 @@ private struct PileCard: View {
                 Text("\(count) \(count == 1 ? "item" : "items")")
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
             }
-            Text(ByteFormat.string(from: bytes))
+            Text(bytes > 0 ? ByteFormat.string(from: bytes) : "None")
                 .font(TPFont.poster(46))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

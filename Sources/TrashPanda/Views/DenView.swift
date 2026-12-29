@@ -52,7 +52,9 @@ struct DenView: View {
                     diary.recordBoop()
                 }
                 .padding(.trailing, 14)
-                .padding(.top, 26)
+                .padding(.top, 30)
+                // Sink the can behind the card's edge so it isn't floating
+                .padding(.bottom, -16)
         }
         .padding(.horizontal, 26)
         .background(TPTheme.blazeGradient)

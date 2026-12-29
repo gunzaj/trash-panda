@@ -55,13 +55,31 @@ enum PhotoTour {
         vm.selectedIDs = Set(vm.safeItems.sorted { $0.sizeBytes > $1.sizeBytes }.prefix(3).map(\.id))
         await pause(0.8)
         shoot("07-stage-picked", folder)
+        vm.clearSelection()
+        await pause(0.4)
+
+        let framesBefore = vm.stage.frameCount
+        let clock = Date()
+        await pause(2)
+        print("stage frame rate: \(Int(Double(vm.stage.frameCount - framesBefore) / Date().timeIntervalSince(clock))) fps")
+
+        // Hold the biggest snack near his mouth
+        vm.stage.draggedID = vm.safeItems.max { $0.sizeBytes < $1.sizeBytes }?.id
+        vm.stage.dragOffset = CGSize(width: -135, height: 100)
+        await pause(0.6)
+        shoot("07b-drag", folder)
+        vm.stage.draggedID = nil
+        vm.stage.dragOffset = .zero
+
         vm.selectSafeItems()
         vm.confirmMoveSelectedToTrash()
         await pause(1.2)
         shoot("08-confirm", folder)
         vm.executeMoveToTrash()
-        await pause(1.7)
+        await pause(1.0)
+        print("feast photo at \(vm.feast.map { Date().timeIntervalSince($0.started) } ?? -1)s, chewing lasts \(vm.feast?.chewingTime ?? -1)s")
         shoot("09-feast", folder)
+        print("feast photo done at \(vm.feast.map { Date().timeIntervalSince($0.started) } ?? -1)s")
         await pause(4.0)
         shoot("10-receipt", folder)
         vm.dismissFeast()

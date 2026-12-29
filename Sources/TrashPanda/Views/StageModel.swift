@@ -91,6 +91,8 @@ final class StageModel: ObservableObject {
     @Published var dragOffset: CGSize = .zero
     @Published private(set) var quip: String?
 
+    /// Frames drawn so far. The photo tour uses it to measure frame rate.
+    private(set) var frameCount = 0
     private(set) var flights: [Flight] = []
     private(set) var crumbs: [Crumb] = []
     private var quipToken = 0
@@ -167,6 +169,7 @@ final class StageModel: ObservableObject {
 
     func frame(_ date: Date, layout: StageLayout, mood: PandaMood, dragPoint: CGPoint?) -> RaccoonPose {
         let now = date.timeIntervalSinceReferenceDate
+        frameCount += 1
         flights.removeAll { now > $0.start + $0.duration }
         crumbs.removeAll { now > $0.born + 0.9 }
 

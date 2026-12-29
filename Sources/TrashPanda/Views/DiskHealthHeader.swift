@@ -105,14 +105,15 @@ struct DiskBar: View {
                 .animation(.easeInOut(duration: 0.5), value: viewModel.lastScannedAt)
             }
             .frame(height: 18)
-            HStack(spacing: 16) {
-                ForEach(segments) { segment in
+            HStack(spacing: 14) {
+                ForEach(segments.filter { $0.bytes > 0 }) { segment in
                     HStack(spacing: 5) {
                         RoundedRectangle(cornerRadius: 3).fill(segment.color).frame(width: 10, height: 10)
                         Text("\(segment.id) \(ByteFormat.string(from: segment.bytes))")
                             .font(.system(size: 12).monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                 }
             }
