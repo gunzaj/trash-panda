@@ -89,7 +89,8 @@ struct FeastView: View {
     private func scene(size: CGSize, origin: CGPoint, scale: CGFloat) -> some View {
         let mouth = CGPoint(x: origin.x + 120 * scale, y: origin.y + 136 * scale)
         let mood = receiptMood
-        let hat = diary.rank.hat
+        // A new hat waits for the receipt that announces it
+        let hat = feast.showsReceipt ? diary.rank.hat : (feast.report?.rankBefore ?? diary.rank).hat
         return TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
             let pose = stage.frame(timeline.date, feast: feast, mood: mood, sounds: viewModel.sounds)
             let now = timeline.date.timeIntervalSinceReferenceDate
