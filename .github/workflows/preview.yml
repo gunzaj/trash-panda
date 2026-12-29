@@ -16,8 +16,11 @@ concurrency:
 
 jobs:
   preview:
-    # Intel: Apple Silicon runners are often queued for longer than a job is allowed to wait.
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +59,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: preview
+          name: preview-${{ matrix.os }}
           path: |
             build.log
             tour.log
