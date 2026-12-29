@@ -1,0 +1,5 @@
+.DS_Store
+.build/
+TrashPanda.app/
+*.xcuserdata
+*.xcworkspace
