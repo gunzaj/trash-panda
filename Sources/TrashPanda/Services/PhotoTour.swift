@@ -12,6 +12,8 @@ enum PhotoTour {
         let arguments = CommandLine.arguments
         guard !started, viewModel.isDemo, let flag = arguments.firstIndex(of: "--tour"), flag + 1 < arguments.count else { return }
         started = true
+        setvbuf(stdout, nil, _IOLBF, 0)
+        print("tour started")
         let folder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
@@ -76,7 +78,10 @@ enum PhotoTour {
 
     /// Draws the window into a bitmap from inside the app, so no screen-recording permission is needed.
     private static func shoot(_ name: String, _ folder: URL) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible }) else { return }
+        guard let window = NSApp.windows.first(where: { $0.isVisible }) else {
+            print("no window for \(name)")
+            return
+        }
         let target = window.attachedSheet ?? window
         guard let view = target.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
