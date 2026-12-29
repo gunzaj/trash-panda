@@ -2,19 +2,19 @@
 import AppKit
 import SwiftUI
 
-/// `TrashPanda --demo --tour <folder>` walks through every screen with sample data and photographs each one.
+/// `TRASHPANDA_TOUR=<folder> TrashPanda --demo` walks through every screen with sample data and photographs each one.
+/// (A path argument won't do: AppKit takes it for a document and opens no window.)
 /// CI uses it. It isn't compiled into release builds.
 @MainActor
 enum PhotoTour {
     private static var started = false
 
     static func startIfRequested(_ viewModel: AppViewModel) {
-        let arguments = CommandLine.arguments
-        guard !started, viewModel.isDemo, let flag = arguments.firstIndex(of: "--tour"), flag + 1 < arguments.count else { return }
+        guard !started, viewModel.isDemo, let path = ProcessInfo.processInfo.environment["TRASHPANDA_TOUR"] else { return }
         started = true
         setvbuf(stdout, nil, _IOLBF, 0)
         print("tour started")
-        let folder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
             await run(viewModel, folder: folder)
