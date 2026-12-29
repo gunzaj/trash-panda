@@ -226,6 +226,7 @@ private struct ChunkyButtonBody<Label: View>: View {
             .offset(y: drop)
             .background(shape.fill(side).offset(y: edge))
             .padding(.bottom, edge)
+            .compositingGroup()
             .opacity(dimmed ? 0.42 : 1)
             .contentShape(Rectangle())
             .animation(.spring(response: 0.18, dampingFraction: 0.6), value: pressed)

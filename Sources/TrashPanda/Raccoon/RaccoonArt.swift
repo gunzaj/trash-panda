@@ -170,6 +170,8 @@ enum RaccoonArt {
         if p.happy > 0.02 {
             eye.fill(ellipse(0, 26 - p.happy * 13, 21, 15), with: .color(mask))
         }
+        // Hides the glow that antialiasing leaves around the covered part
+        g.stroke(ellipse(0, 0, 15, 13.5), with: .color(mask), lineWidth: 1.8)
     }
 
     private static func drawMuzzle(_ base: GraphicsContext, x: CGFloat, y: CGFloat, _ p: RaccoonPose) {

@@ -76,16 +76,28 @@ enum PhotoTour {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 
-    /// Draws the window into a bitmap from inside the app, so no screen-recording permission is needed.
+    /// A true screen capture where the Mac allows it. Otherwise the window draws itself into a bitmap,
+    /// which needs no permission but misses canvases inside scroll views.
     private static func shoot(_ name: String, _ folder: URL) {
         guard let window = NSApp.windows.first(where: { $0.isVisible }) else {
             print("no window for \(name)")
             return
         }
         let target = window.attachedSheet ?? window
+        let file = folder.appendingPathComponent(name + ".png")
+        let camera = Process()
+        camera.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        camera.arguments = ["-x", "-o", "-l\(target.windowNumber)", file.path]
+        if (try? camera.run()) != nil {
+            camera.waitUntilExit()
+            if FileManager.default.fileExists(atPath: file.path) {
+                print("shot \(name) (screen)")
+                return
+            }
+        }
         guard let view = target.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
         print("shot \(name) \(Int(view.bounds.width))x\(Int(view.bounds.height))")
     }
 }

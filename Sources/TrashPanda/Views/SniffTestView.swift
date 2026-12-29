@@ -73,6 +73,15 @@ struct SniffTestView: View {
         let deck = session.deck(viewModel)
         ZStack {
             TPTheme.blazeGradient
+            Canvas { g, size in
+                // Street light and pavement, same as the stage
+                let x = size.width - 160
+                g.fill(RaccoonArt.ellipse(x, size.height - 200, 250, 250), with: .color(TPTheme.fixed(0xFF9628)))
+                g.fill(RaccoonArt.ellipse(x, size.height - 200, 184, 184), with: .color(TPTheme.fixed(0xFFAC45)))
+                g.fill(Path(CGRect(x: 0, y: size.height - 54, width: size.width, height: 54)), with: .color(TPTheme.fixed(0xC94B00)))
+                g.fill(RaccoonArt.ellipse(x + 12, size.height - 28, 138, 14), with: .color(TPTheme.fixed(0x7A2A00)))
+            }
+            .accessibilityHidden(true)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(spacing: 18) {
                     if let top = deck.first {

@@ -11,7 +11,7 @@ struct SidebarView: View {
                 PandaMascotView(size: 38, hat: diary.rank.hat)
                 VStack(alignment: .leading, spacing: -1) {
                     Text("TrashPanda").font(TPFont.poster(25))
-                    Text(viewModel.isDemo ? "Demo. No real files here." : "Eats junk, not files")
+                    Text(viewModel.isDemo ? "Demo, no real files" : "Eats junk, not files")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
