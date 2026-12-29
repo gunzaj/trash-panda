@@ -12,9 +12,22 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 14) {
                 StageView(viewModel: viewModel, stage: viewModel.stage, diary: viewModel.diary)
 
-                DiskBar(viewModel: viewModel)
-                    .padding(16)
-                    .tpHoverCard()
+                HStack(spacing: 18) {
+                    DiskBar(viewModel: viewModel)
+                    if viewModel.isScanning {
+                        Button("Stop sniffing") { viewModel.cancelScan() }
+                            .buttonStyle(ChunkyButtonStyle())
+                    } else {
+                        Button { viewModel.startScan() } label: {
+                            Label("Sniff again", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(ChunkyButtonStyle(dimmed: viewModel.isCleaning))
+                        .disabled(viewModel.isCleaning)
+                        .help("Scan again (⌘R)")
+                    }
+                }
+                .padding(16)
+                .tpHoverCard()
 
                 HStack(alignment: .top, spacing: 14) {
                     PileCard(

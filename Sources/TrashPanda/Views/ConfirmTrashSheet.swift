@@ -62,7 +62,8 @@ struct ConfirmTrashSheet: View {
                 .padding(.vertical, 6)
             }
             .frame(maxHeight: 250)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(TPTheme.cardSurface))
+            .background(TPTheme.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(TPTheme.cardBorder, lineWidth: 1))
 
             HStack {

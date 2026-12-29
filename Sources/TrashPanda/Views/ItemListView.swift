@@ -142,7 +142,7 @@ struct ItemListView: View {
                     Button("Start Sniff Test") {
                         viewModel.openSection(.sniffTest)
                     }
-                    .buttonStyle(ChunkyButtonStyle(kind: .soot))
+                    .buttonStyle(ChunkyButtonStyle())
                     .help("Go through these one card at a time")
                 }
             }
