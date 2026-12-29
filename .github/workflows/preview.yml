@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   preview:
-    runs-on: macos-15
+    # Intel: Apple Silicon runners are often queued for longer than a job is allowed to wait.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +25,25 @@ jobs:
       - name: Build
         run: swift build 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
+      - name: Photograph every screen (sample data, no real files)
+        timeout-minutes: 4
+        run: |
+          mkdir -p shots
+          BIN="$(swift build --show-bin-path)/TrashPanda"
+          # A real bundle, so AppKit gives it a proper window
+          mkdir -p Preview.app/Contents/MacOS
+          cp "$BIN" Preview.app/Contents/MacOS/TrashPanda
+          printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>TrashPanda</string><key>CFBundleIdentifier</key><string>com.gunzaj.trashpanda.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>' > Preview.app/Contents/Info.plist
+          Preview.app/Contents/MacOS/TrashPanda --demo --tour "$PWD/shots" 2>&1 | tee tour.log
+          ls -la shots
+
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: preview
-          path: build.log
+          path: |
+            build.log
+            tour.log
+            shots
           retention-days: 7

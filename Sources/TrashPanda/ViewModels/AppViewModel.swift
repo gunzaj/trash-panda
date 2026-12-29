@@ -25,13 +25,26 @@ final class AppViewModel: ObservableObject {
     @Published var cleanProgressText: String = ""
     @Published var cleanProgressFraction: Double = 0
     @Published var lastCleanResult: CleanResult?
-    @Published var showingSuccessBanner: Bool = false
+    /// The cleanup on screen right now, from first bite to receipt.
+    @Published var feast: Feast?
     @Published var copiedCommandMessage: String?
 
+    let isDemo: Bool
+    let diary: RaccoonDiary
+    let sounds = SoundBox()
+    let stage = StageModel()
+    let sniffTest = SniffSession()
+
+    private var demoEaten: Set<String> = []
     private let scanner = DiskScanner()
     private let cleaner = TrashCleaner()
     private var scanTask: Task<Void, Never>?
     private var scanGeneration = 0
+
+    init(isDemo: Bool = DemoData.isEnabled) {
+        self.isDemo = isDemo
+        self.diary = RaccoonDiary(demo: isDemo)
+    }
 
     // MARK: - Derived Properties
 
@@ -75,7 +88,7 @@ final class AppViewModel: ObservableObject {
     func items(for section: SidebarSection) -> [CleanupItem] {
         let base: [CleanupItem]
         switch section {
-        case .overview:
+        case .overview, .sniffTest, .den:
             base = items
         case .safe:
             base = safeItems
@@ -109,48 +122,22 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - TrashPanda mood (mascot reacts to the disk state)
 
-    /// True right after a cleanup, until the user dismisses the banner or starts a new scan by hand.
-    var justCleaned: Bool {
-        showingSuccessBanner && lastCleanResult != nil
-    }
-
     var pandaMood: PandaMood {
-        if isCleaning { return .sniffing }
-        if justCleaned { return .nom }
-        if isScanning { return .sniffing }
+        if isCleaning || isScanning { return .sniffing }
         if scanWasCancelled && lastScannedAt == nil { return .cancelled }
         if lastScannedAt == nil { return .ready }
         return safeTotalBytes > 0 ? .jackpot : .hungry
     }
 
-    var pandaHeadline: String {
-        if isCleaning { return "Tossing snacks into the Trash…" }
-        if justCleaned, let result = lastCleanResult {
-            if result.movedCount == 0 {
-                return "Hmm, nothing made it into the Trash."
-            }
-            return "Nom nom! Tossed \(result.formattedFreed) into the Trash."
-        }
-        if isScanning { return "Sniffing through your folders…" }
-        if scanWasCancelled && lastScannedAt == nil { return "Sniffing stopped. The raccoon got distracted." }
-        if lastScannedAt == nil { return "Ready to go dumpster diving?" }
-        if safeTotalBytes > 0 {
-            return "Jackpot! Found \(ByteFormat.string(from: safeTotalBytes)) of Safe Snacks."
-        }
-        return "Spotless! This raccoon is going hungry."
-    }
-
-    var pandaDetail: String {
-        if isCleaning { return cleanProgressText.isEmpty ? "Moving items to your Mac's Trash…" : cleanProgressText }
-        if justCleaned {
-            return "Nothing was shredded — it's all in your Mac's Trash, so you can fish anything back out."
-        }
+    /// The single line he says when nobody is feeding or pointing at anything.
+    var pandaLine: String {
         if isScanning { return scanStatusMessage }
-        if scanWasCancelled && lastScannedAt == nil { return "Click Scan Again whenever you want the raccoon to keep looking." }
-        if safeTotalBytes > 0 && lastScannedAt != nil {
-            return "Safe Snacks rebuild automatically. Everything goes to Trash first, so you can undo anytime."
-        }
-        return "Everything goes to Trash first, so you can undo anytime."
+        if scanWasCancelled && lastScannedAt == nil { return "Fine. I'll sniff later." }
+        if lastScannedAt == nil { return "Ready when you are." }
+        if safeTotalBytes == 0 { return "Licked clean. Not even a crumb." }
+        if selectedItems.isEmpty { return "Throw me something. Click it or drag it over." }
+        if safeItems.allSatisfy({ selectedIDs.contains($0.id) }) { return "That's all of it. Now let me swallow." }
+        return "Mmm. Keep it coming."
     }
 
     // MARK: - Scanning
@@ -162,6 +149,7 @@ final class AppViewModel: ObservableObject {
         isScanning = true
         scanWasCancelled = false
         scanStatusMessage = "Sniffing through your folders…"
+        if isDemo { return runDemoScan(generation) }
 
         let scannerRef = scanner
         scanTask = Task.detached(priority: .userInitiated) { [weak self] in
@@ -181,26 +169,50 @@ final class AppViewModel: ObservableObject {
                     return
                 }
 
-                self.diskStats = result.diskStats
-                self.items = result.items
-                self.trashBytes = result.trashBytes
-                self.skippedProtectedFolders = result.skippedProtectedFolders
-                self.lastScannedAt = result.scannedAt
-
-                // Keep only selections that still exist; never auto-select Check First or Your Files.
-                let validIDs = Set(result.items.filter(\.allowsTrash).map(\.id))
-                self.selectedIDs = self.selectedIDs.intersection(validIDs)
-
-                if let currentInspected = self.inspectedItemID, !result.items.contains(where: { $0.id == currentInspected }) {
-                    self.inspectedItemID = nil
-                }
-                if self.inspectedItemID == nil {
-                    self.inspectedItemID = self.items(for: self.selectedSection).first?.id ?? result.items.first?.id
-                }
-
-                self.isScanning = false
-                self.scanStatusMessage = "Scan complete"
+                self.apply(result)
             }
+        }
+    }
+
+    private func apply(_ result: ScanResult) {
+        diskStats = result.diskStats
+        items = result.items
+        trashBytes = result.trashBytes
+        skippedProtectedFolders = result.skippedProtectedFolders
+        lastScannedAt = result.scannedAt
+
+        // Keep only selections that still exist; never auto-select Chewy or personal files.
+        let validIDs = Set(result.items.filter(\.allowsTrash).map(\.id))
+        selectedIDs = selectedIDs.intersection(validIDs)
+
+        if let currentInspected = inspectedItemID, !result.items.contains(where: { $0.id == currentInspected }) {
+            inspectedItemID = nil
+        }
+        if inspectedItemID == nil {
+            inspectedItemID = items(for: selectedSection).first?.id ?? result.items.first?.id
+        }
+
+        isScanning = false
+        scanStatusMessage = "Scan complete"
+    }
+
+    /// Demo mode never reads the disk. It plays back the sample items instead.
+    private func runDemoScan(_ generation: Int) {
+        for (index, place) in ["Sniffing app caches…", "Sniffing developer leftovers…", "Sniffing Downloads…"].enumerated() {
+            after(Double(index) * 0.6) { [weak self] in
+                guard let self, self.scanGeneration == generation, self.isScanning else { return }
+                self.scanStatusMessage = place
+            }
+        }
+        after(1.8) { [weak self] in
+            guard let self, self.scanGeneration == generation, self.isScanning else { return }
+            let eaten = DemoData.items.filter { self.demoEaten.contains($0.id) }
+            self.apply(ScanResult(
+                diskStats: DemoData.disk,
+                items: DemoData.items.filter { !self.demoEaten.contains($0.id) },
+                trashBytes: 1_300_000_000 + eaten.reduce(0) { $0 + $1.sizeBytes },
+                skippedProtectedFolders: 0, scannedAt: Date(), wasCancelled: false
+            ))
         }
     }
 
@@ -235,17 +247,6 @@ final class AppViewModel: ObservableObject {
     func selectSafeItems() {
         let safeIDs = Set(safeItems.map(\.id))
         selectedIDs.formUnion(safeIDs)
-        if selectedSection == .overview && !safeItems.isEmpty {
-            selectedSection = .safe
-            inspectedItemID = safeItems.sorted { $0.sizeBytes > $1.sizeBytes }.first?.id
-        }
-    }
-
-    /// Selects only Safe items and opens the confirmation sheet. Nothing moves until the user confirms.
-    func quickSafeClean() {
-        guard !safeItems.isEmpty, !isScanning, !isCleaning else { return }
-        selectedIDs = Set(safeItems.map(\.id))
-        showingConfirmSheet = true
     }
 
     func clearSelection() {
@@ -258,11 +259,18 @@ final class AppViewModel: ObservableObject {
         inspectedItemID = items(for: section).first?.id
     }
 
+    /// The user chose to look at an item. Reading labels is worth a badge.
+    func inspect(_ item: CleanupItem) {
+        inspectedItemID = item.id
+        diary.recordRead(item.id)
+    }
+
     func revealInFinder(_ item: CleanupItem) {
         NSWorkspace.shared.activateFileViewerSelecting([item.url])
     }
 
     func openTrashInFinder() {
+        diary.recordTrashVisit()
         let trashURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
         NSWorkspace.shared.open(trashURL)
     }
@@ -281,8 +289,9 @@ final class AppViewModel: ObservableObject {
         copiedCommandMessage = "Copied “\(command)” — paste it into Terminal and press Return."
     }
 
-    func dismissSuccessBanner() {
-        showingSuccessBanner = false
+    func dismissFeast() {
+        guard let feast, feast.showsReceipt else { return }
+        self.feast = nil
     }
 
     func confirmMoveSelectedToTrash() {
@@ -297,7 +306,24 @@ final class AppViewModel: ObservableObject {
         showingConfirmSheet = false
         isCleaning = true
         cleanProgressFraction = 0
-        cleanProgressText = "Tossing items into the Trash…"
+        cleanProgressText = "Opening wide…"
+
+        let safeIDs = Set(safeItems.map(\.id))
+        let meal = Feast(items: itemsToTrash)
+        feast = meal
+        // Moving to the Trash is often instant. Let him chew before the receipt shows.
+        after(meal.chewingTime) { [weak self] in
+            guard let self, self.feast?.id == meal.id else { return }
+            self.feast?.finishedChewing = true
+            self.receiptAppeared()
+        }
+
+        if isDemo {
+            demoEaten.formUnion(itemsToTrash.map(\.id))
+            let total = itemsToTrash.reduce(0) { $0 + $1.sizeBytes }
+            finishCleaning(CleanResult(movedIDs: Set(itemsToTrash.map(\.id)), freedBytes: total, failures: []), of: itemsToTrash, safeIDs: safeIDs)
+            return
+        }
 
         let cleanerRef = cleaner
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -305,18 +331,35 @@ final class AppViewModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.cleanProgressFraction = total > 0 ? Double(current) / Double(total) : 1.0
-                    self.cleanProgressText = "Tossing \(current) of \(total): \(title)"
+                    self.cleanProgressText = "Bite \(current) of \(total): \(title)"
                 }
             }
 
             await MainActor.run { [weak self] in
-                guard let self else { return }
-                self.isCleaning = false
-                self.lastCleanResult = result
-                self.selectedIDs.removeAll()
-                self.showingSuccessBanner = true
-                self.startScan()
+                self?.finishCleaning(result, of: itemsToTrash, safeIDs: safeIDs)
             }
         }
+    }
+
+    private func finishCleaning(_ result: CleanResult, of eaten: [CleanupItem], safeIDs: Set<String>) {
+        isCleaning = false
+        lastCleanResult = result
+        selectedIDs.removeAll()
+        // Only what really moved, and only Safe Snacks, counts toward rank.
+        let safeBytes = eaten
+            .filter { $0.safety == .safe && result.movedIDs.contains($0.id) }
+            .reduce(Int64(0)) { $0 + $1.sizeBytes }
+        feast?.report = diary.recordMeal(
+            safeBytes: safeBytes,
+            finishedEverySafeItem: !safeIDs.isEmpty && safeIDs.isSubset(of: result.movedIDs)
+        )
+        feast?.result = result
+        receiptAppeared()
+        startScan()
+    }
+
+    private func receiptAppeared() {
+        guard let feast, feast.showsReceipt, let result = feast.result, result.movedCount > 0 else { return }
+        sounds.play(feast.report?.rankedUp == true ? .rankUp : .burp)
     }
 }

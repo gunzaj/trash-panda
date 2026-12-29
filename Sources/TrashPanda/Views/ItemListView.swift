@@ -13,7 +13,7 @@ struct ItemListView: View {
     }
 
     private var sectionAccent: Color {
-        section.safetyFilter?.color ?? TPTheme.emerald
+        section.safetyFilter?.color ?? TPTheme.acid
     }
 
     var body: some View {
@@ -38,7 +38,7 @@ struct ItemListView: View {
                                     isChecked: viewModel.isSelected(item),
                                     isInspected: viewModel.inspectedItemID == item.id,
                                     onToggleCheck: { viewModel.toggleSelection(for: item) },
-                                    onInspect: { viewModel.inspectedItemID = item.id }
+                                    onInspect: { viewModel.inspect(item) }
                                 )
                             }
                         }
@@ -74,18 +74,11 @@ struct ItemListView: View {
     private var sectionHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(sectionAccent.opacity(0.14))
-                        .frame(width: 32, height: 32)
-                    Image(systemName: section.systemImage)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(sectionAccent)
-                }
+                ItemTile(symbol: section.systemImage, color: sectionAccent, size: 34)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(section.title)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(TPFont.title(19))
                     Text(section.pandaSubtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -94,7 +87,7 @@ struct ItemListView: View {
                 Spacer()
 
                 Text("\(filteredItems.count) \(filteredItems.count == 1 ? "item" : "items")")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -140,11 +133,17 @@ struct ItemListView: View {
                 .frame(width: 126)
 
                 if section == .safe && !filteredItems.isEmpty {
-                    Button("Select All") {
+                    Button("Select all") {
                         viewModel.selectSafeItems()
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(ChunkyButtonStyle())
+                }
+                if section == .checkFirst && filteredItems.contains(where: \.allowsTrash) {
+                    Button("Start Sniff Test") {
+                        viewModel.openSection(.sniffTest)
+                    }
+                    .buttonStyle(ChunkyButtonStyle(kind: .soot))
+                    .help("Go through these one card at a time")
                 }
             }
         }
@@ -156,12 +155,12 @@ struct ItemListView: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Spacer()
-            PandaMascotView(size: 56, mood: .hungry, showBadge: false)
-            Text(viewModel.searchText.isEmpty ? "Nothing found in \(section.title)" : "No matches for \"\(viewModel.searchText)\"")
+            PandaMascotView(size: 84, mood: .hungry, live: true)
+            Text(viewModel.searchText.isEmpty ? "No \(section.title) here" : "No matches for \"\(viewModel.searchText)\"")
                 .font(.headline)
             Text(
                 viewModel.searchText.isEmpty
-                    ? "Your Mac is clean in this category."
+                    ? "He looked everywhere. Twice."
                     : "Try clearing the filter box above."
             )
             .font(.subheadline)
@@ -182,11 +181,6 @@ private struct CleanupItemRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            // Left inspected indicator bar
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(isInspected ? item.safety.color : Color.clear)
-                .frame(width: 3, height: 34)
-
             // Tactile checkbox or guided-only icon
             if item.allowsTrash {
                 Button(action: onToggleCheck) {
@@ -201,7 +195,7 @@ private struct CleanupItemRow: View {
                         if isChecked {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(TPTheme.soot)
                         }
                     }
                 }
@@ -210,24 +204,17 @@ private struct CleanupItemRow: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(TPTheme.amber.opacity(0.14))
+                        .fill(TPTheme.subtleSurface)
                         .frame(width: 20, height: 20)
                     Image(systemName: "terminal")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(TPTheme.amber)
+                        .foregroundStyle(TPTheme.mustardText)
                 }
-                .help("Guided cleanup — inspect for the safe Terminal command")
+                .help("Guided cleanup. Click the row for the safe Terminal command")
             }
 
             // Icon tile
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(item.safety.color.opacity(0.12))
-                    .frame(width: 32, height: 32)
-                Image(systemName: item.systemImage)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(item.safety.color)
-            }
+            ItemTile(symbol: item.systemImage, color: item.safety.color)
 
             // Title & summary
             VStack(alignment: .leading, spacing: 2) {
@@ -237,12 +224,12 @@ private struct CleanupItemRow: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     if !item.allowsTrash {
-                        Text("GUIDED")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(TPTheme.amber.opacity(0.16))
-                            .foregroundStyle(TPTheme.amber)
+                        Text("Guided")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(TPTheme.subtleSurface)
+                            .foregroundStyle(.secondary)
                             .clipShape(Capsule())
                     }
                 }
@@ -257,21 +244,20 @@ private struct CleanupItemRow: View {
             // Size readout + proportional size bar
             VStack(alignment: .trailing, spacing: 4) {
                 Text(item.formattedSize)
-                    .font(.callout.weight(.bold).monospacedDigit())
+                    .font(TPFont.title(16))
                     .foregroundStyle(.primary)
                 ProportionalSizeBar(
                     bytes: item.sizeBytes,
                     maxBytes: maxBytes,
                     color: item.safety.color,
                     width: 66,
-                    height: 4.5
+                    height: 6
                 )
             }
             .frame(minWidth: 74, alignment: .trailing)
         }
         .padding(.vertical, 9)
-        .padding(.leading, 6)
-        .padding(.trailing, 12)
+        .padding(.horizontal, 12)
         .contentShape(Rectangle())
         .onTapGesture(perform: onInspect)
         .tpHoverRow(isSelected: isInspected, accent: item.safety.color, cornerRadius: 10)

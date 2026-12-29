@@ -2,110 +2,81 @@ import SwiftUI
 
 struct ConfirmTrashSheet: View {
     @ObservedObject var viewModel: AppViewModel
+    @ObservedObject var diary: RaccoonDiary
 
     private var selected: [CleanupItem] {
         viewModel.selectedItems.sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
-    private var includesCheckFirstOrPersonal: Bool {
-        selected.contains { $0.safety != .safe }
+    private var riskyCount: Int {
+        selected.filter { $0.safety != .safe }.count
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                PandaMascotView(size: 56, mood: .jackpot)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Feed the Panda?")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                    Text("Moving \(selected.count) \(selected.count == 1 ? "item" : "items") (\(ByteFormat.string(from: viewModel.selectedTotalBytes))) to your Mac's Trash.")
-                        .font(.subheadline)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                PandaMascotView(size: 84, mood: .jackpot, hat: diary.rank.hat, live: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Feed him \(ByteFormat.string(from: viewModel.selectedTotalBytes))?")
+                        .font(TPFont.poster(38))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("\(selected.count) \(selected.count == 1 ? "item moves" : "items move") to your Mac's Trash. Nothing is deleted, and you can put anything back until you empty it.")
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.uturn.backward.circle.fill")
-                    .foregroundStyle(TPTheme.emerald)
-                Text("Nothing is permanently deleted — everything goes to Trash so you can undo anytime.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(11)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(TPTheme.emerald.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(TPTheme.emerald.opacity(0.25), lineWidth: 1)
-            )
-
-            if includesCheckFirstOrPersonal {
-                HStack(spacing: 8) {
+            if riskyCount > 0 {
+                HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(TPTheme.amber)
-                    Text("Your selection includes Chewy or Not Food items. Double-check the list below before tossing.")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary)
+                    Text("\(riskyCount) of these \(riskyCount == 1 ? "is" : "are") not a Safe Snack. Your Mac won't remake \(riskyCount == 1 ? "it" : "them"), so check the list.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(11)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(TPTheme.soot)
+                .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(TPTheme.amber.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(TPTheme.amber.opacity(0.30), lineWidth: 1)
-                )
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(TPTheme.mustard))
             }
 
             ScrollView(.vertical, showsIndicators: true) {
-                VStack(spacing: 6) {
+                VStack(spacing: 0) {
                     ForEach(selected) { item in
                         HStack(spacing: 10) {
-                            Image(systemName: item.systemImage)
-                                .foregroundStyle(item.safety.color)
-                                .frame(width: 18)
+                            ItemTile(symbol: item.systemImage, color: item.safety.color, size: 26)
                             Text(item.title)
-                                .font(.callout.weight(.medium))
+                                .font(.system(size: 13, weight: .medium))
                                 .lineLimit(1)
                             Spacer()
-                            SafetyPill(safety: item.safety)
+                            if item.safety != .safe { SafetyPill(safety: item.safety) }
                             Text(item.formattedSize)
-                                .font(.callout.monospacedDigit().weight(.semibold))
-                                .frame(minWidth: 72, alignment: .trailing)
+                                .font(TPFont.title(15))
+                                .frame(minWidth: 66, alignment: .trailing)
                         }
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(TPTheme.cardSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(TPTheme.cardBorder, lineWidth: 1)
-                        )
+                        .padding(.vertical, 6)
                     }
                 }
+                .padding(.vertical, 6)
             }
-            .frame(maxHeight: 230)
+            .frame(maxHeight: 250)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(TPTheme.cardSurface))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(TPTheme.cardBorder, lineWidth: 1))
 
             HStack {
-                Button("Cancel") {
-                    viewModel.showingConfirmSheet = false
-                }
-                .keyboardShortcut(.cancelAction)
-
+                Button("Not yet") { viewModel.showingConfirmSheet = false }
+                    .buttonStyle(ChunkyButtonStyle(large: true))
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
-
-                Button("Feed the Panda (\(ByteFormat.string(from: viewModel.selectedTotalBytes)))") {
-                    viewModel.executeMoveToTrash()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(TPTheme.emerald)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
+                Button("Move to Trash") { viewModel.executeMoveToTrash() }
+                    .buttonStyle(ChunkyButtonStyle(kind: .acid, large: true))
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(22)
-        .frame(width: 540)
+        .frame(width: 560)
         .background(TPTheme.canvasBackground)
     }
 }
