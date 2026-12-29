@@ -1,0 +1,72 @@
+name: Build & Release DMG
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build TrashPanda.app
+        run: |
+          chmod +x build-app.sh
+          ./build-app.sh < /dev/null
+          test -d TrashPanda.app
+
+      - name: Stamp version & ad-hoc sign
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.ver.outputs.version }}" TrashPanda.app/Contents/Info.plist
+          codesign --force --deep --sign - TrashPanda.app
+
+      - name: Create drag-to-Applications DMG
+        run: |
+          DMG_NAME="TrashPanda-${{ steps.ver.outputs.tag }}.dmg"
+          STAGE="dmg-staging"
+          rm -rf "$STAGE" "$DMG_NAME"
+          mkdir -p "$STAGE"
+          cp -R TrashPanda.app "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "TrashPanda" -srcfolder "$STAGE" -ov -format UDZO "$DMG_NAME"
+          shasum -a 256 "$DMG_NAME" > "${DMG_NAME}.sha256"
+          echo "dmg=${DMG_NAME}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: TrashPanda ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          body: |
+            ## Install TrashPanda
+            1. Download **`${{ env.dmg }}`** below and double-click it.
+            2. Drag **TrashPanda** into **Applications**.
+            3. First launch: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** (one-time step since this free build isn't Apple-notarized).
+          files: |
+            ${{ env.dmg }}
+            ${{ env.dmg }}.sha256
