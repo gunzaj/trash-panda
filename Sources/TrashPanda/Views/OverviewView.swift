@@ -49,7 +49,8 @@ struct OverviewView: View {
                 if !biggestItems.isEmpty { biggestCard }
                 if viewModel.skippedProtectedFolders > 0 { protectedFoldersTip }
             }
-            .padding(14)
+            // The title bar already leaves a gap above
+            .padding([.horizontal, .bottom], 14)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TPTheme.canvasBackground)

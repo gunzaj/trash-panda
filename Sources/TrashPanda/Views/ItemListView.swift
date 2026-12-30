@@ -60,7 +60,8 @@ struct ItemListView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
-        .padding(14)
+        // The title bar already leaves a gap above
+        .padding([.horizontal, .bottom], 14)
         .background(TPTheme.canvasBackground)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {

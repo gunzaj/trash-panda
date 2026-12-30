@@ -76,7 +76,11 @@ enum TPFont {
 /// System-level motion preference. Everything that moves checks this first.
 enum Motion {
     static var reduced: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #if DEBUG
+        // GitHub's Macs have Reduce Motion on. The photo tour needs to see the animations too.
+        if ProcessInfo.processInfo.environment["TRASHPANDA_MOTION"] != nil { return false }
+        #endif
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 }
 
@@ -199,10 +203,10 @@ private struct ChunkyButtonBody<Label: View>: View {
 
     private var side: Color {
         switch kind {
-        case .soot: return TPTheme.fixed(0x4A2205)
+        case .soot: return .black.opacity(0.5)
         case .acid: return TPTheme.fixed(0x4C8F05)
         case .card: return TPTheme.cardHoverBorder
-        case .onBlaze: return TPTheme.fixed(0xA94300)
+        case .onBlaze: return TPTheme.fixed(0xBFAFA2)
         }
     }
 

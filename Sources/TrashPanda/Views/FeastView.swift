@@ -228,7 +228,7 @@ private struct Receipt: View {
         .font(.system(size: 14).monospacedDigit())
         Dashes()
         row("In the Trash", result.formattedFreed).font(TPFont.poster(27))
-        Text("Empty the Trash to get the space back. \(Self.photoComparison(result.freedBytes)) Until then, you can put anything back.")
+        Text("Empty the Trash to get the space back.\(Self.photoComparison(result.freedBytes)) Until then, you can put anything back.")
             .font(.system(size: 13))
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -246,7 +246,7 @@ private struct Receipt: View {
         let photos = bytes / 4_000_000
         guard photos >= 50 else { return "" }
         let rounded = photos >= 1_000 ? photos / 100 * 100 : photos / 10 * 10
-        return "That's room for about \(rounded.formatted()) photos."
+        return " That's room for about \(rounded.formatted()) photos."
     }
 
     private var failures: some View {

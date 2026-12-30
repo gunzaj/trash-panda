@@ -53,7 +53,10 @@ jobs:
       - name: Photograph every screen (sample data, no real files)
         if: ${{ !contains(matrix.os, 'intel') }}
         timeout-minutes: 4
-        run: TRASHPANDA_TOUR="$PWD/shots" bash tour.sh --demo
+        run: |
+          TRASHPANDA_MOTION=1 TRASHPANDA_TOUR="$PWD/shots" bash tour.sh --demo
+          cat tour.log
+          ! grep "CLICKS FAIL" tour.log
 
       - name: Scan and trash one planted file for real
         if: ${{ !contains(matrix.os, 'intel') }}

@@ -92,7 +92,8 @@ struct SniffTestView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .offset(y: session.thud)
-        .padding(14)
+        // The title bar already leaves a gap above
+        .padding([.horizontal, .bottom], 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TPTheme.canvasBackground)
     }

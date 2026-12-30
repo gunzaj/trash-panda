@@ -10,7 +10,7 @@ struct SidebarView: View {
             HStack(spacing: 10) {
                 LogoTile(size: 46)
                 VStack(alignment: .leading, spacing: -1) {
-                    Text("TrashPanda").font(TPFont.poster(27))
+                    Text("TrashPanda").font(TPFont.poster(25)).lineLimit(1).minimumScaleFactor(0.8)
                     if viewModel.isDemo {
                         Text("Demo, no real files")
                             .font(.system(size: 11))
@@ -104,7 +104,10 @@ struct SidebarView: View {
     private func badge(for section: SidebarSection) -> String? {
         let bytes: Int64
         switch section {
-        case .overview, .sniffTest, .den: return nil
+        case .overview, .den: return nil
+        case .sniffTest:
+            let left = viewModel.sniffTest.deck(viewModel).count
+            return left > 0 ? "\(left) \(left == 1 ? "card" : "cards")" : nil
         case .safe: bytes = viewModel.safeTotalBytes
         case .checkFirst: bytes = viewModel.checkFirstTotalBytes
         case .personal: bytes = viewModel.personalTotalBytes

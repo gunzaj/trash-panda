@@ -18,7 +18,8 @@ struct DenView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 4)
             }
-            .padding(14)
+            // The title bar already leaves a gap above
+            .padding([.horizontal, .bottom], 14)
             .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
