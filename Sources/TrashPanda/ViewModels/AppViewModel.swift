@@ -120,24 +120,17 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - TrashPanda mood (mascot reacts to the disk state)
-
-    var pandaMood: PandaMood {
-        if isCleaning || isScanning { return .sniffing }
-        if scanWasCancelled && lastScannedAt == nil { return .cancelled }
-        if lastScannedAt == nil { return .ready }
-        return safeTotalBytes > 0 ? .jackpot : .hungry
-    }
+    // MARK: - What he says
 
     /// The single line he says when nobody is feeding or pointing at anything.
     var pandaLine: String {
         if isScanning { return scanStatusMessage }
         if scanWasCancelled && lastScannedAt == nil { return "Fine. I'll sniff later." }
         if lastScannedAt == nil { return "Ready when you are." }
-        if safeTotalBytes == 0 { return "Licked clean. Not even a crumb." }
-        if selectedItems.isEmpty { return "Throw me something. Click it or drag it over." }
-        if safeItems.allSatisfy({ selectedIDs.contains($0.id) }) { return "That's all of it. Now let me swallow." }
-        return "Mmm. Keep it coming."
+        if safeTotalBytes == 0 { return "Nothing left. I'll wait." }
+        if selectedItems.isEmpty { return "I can smell your cache." }
+        if safeItems.allSatisfy({ selectedIDs.contains($0.id) }) { return "That's all of it? Fine. Swallow." }
+        return "Keep it coming."
     }
 
     // MARK: - Scanning
@@ -314,8 +307,7 @@ final class AppViewModel: ObservableObject {
         // Moving to the Trash is often instant. Let him chew before the receipt shows.
         after(meal.chewingTime) { [weak self] in
             guard let self, self.feast?.id == meal.id else { return }
-            self.feast?.finishedChewing = true
-            self.receiptAppeared()
+            self.skipChewing()
         }
 
         if isDemo {
@@ -341,6 +333,13 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    /// Ends the animation. The receipt still waits for the real file moves.
+    func skipChewing() {
+        guard feast?.finishedChewing == false else { return }
+        feast?.finishedChewing = true
+        receiptAppeared()
+    }
+
     private func finishCleaning(_ result: CleanResult, of eaten: [CleanupItem], safeIDs: Set<String>) {
         isCleaning = false
         lastCleanResult = result
@@ -360,6 +359,6 @@ final class AppViewModel: ObservableObject {
 
     private func receiptAppeared() {
         guard let feast, feast.showsReceipt, let result = feast.result, result.movedCount > 0 else { return }
-        sounds.play(feast.report?.rankedUp == true ? .rankUp : .burp)
+        sounds.play(.burp)
     }
 }

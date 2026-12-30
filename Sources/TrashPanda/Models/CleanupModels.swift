@@ -106,11 +106,11 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     var pandaSubtitle: String {
         switch self {
         case .overview: return "See what the raccoon dug up"
-        case .safe: return "Rebuilds automatically. Zero tummy aches."
-        case .checkFirst: return "Check before tossing. May need a re-download."
-        case .personal: return "Your personal files. Hands off. Never auto-selected."
+        case .safe: return "Caches and logs. Toss them all and nothing breaks. Your Mac makes new ones when it needs to."
+        case .checkFirst: return "Your Mac won't remake these. You'd have to download or set them up again, so check each one."
+        case .personal: return "Files you made. He'll never suggest tossing them. They're listed so you can see what's big."
         case .sniffTest: return "One chewy item at a time. Keep it or toss it."
-        case .den: return "Rank, hats and badges"
+        case .den: return "Rank, shelf and badges"
         }
     }
 

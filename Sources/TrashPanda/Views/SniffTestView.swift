@@ -2,19 +2,18 @@ import SwiftUI
 
 /// Which chewy items have been judged this session. Tossing only picks an item, same as a checkbox.
 @MainActor
-final class SniffSession: ObservableObject {
+final class SniffSession: TossEngine {
     struct Verdict {
         let itemID: String
         let toss: Bool
         let wasPicked: Bool
     }
 
-    let rig = RaccoonRig()
-    let anchor = ScreenAnchor()
-
     @Published private(set) var verdicts: [Verdict] = []
     @Published var offset: CGSize = .zero
     @Published private(set) var isLeaving = false
+    /// The card on its way into the can.
+    @Published private(set) var isEaten = false
 
     private var judgedIDs: Set<String> { Set(verdicts.map(\.itemID)) }
 
@@ -25,27 +24,32 @@ final class SniffSession: ObservableObject {
             .sorted { $0.sizeBytes > $1.sizeBytes }
     }
 
-    func judge(_ item: CleanupItem, toss: Bool, viewModel: AppViewModel) {
+    /// - Parameters:
+    ///   - mouth: where the can is, in the scene.
+    ///   - reach: how far the card has to travel to get there.
+    func judge(_ item: CleanupItem, toss: Bool, mouth: CGPoint, reach: CGSize, viewModel: AppViewModel) {
         guard !isLeaving else { return }
         isLeaving = true
-        // Into his mouth on the right, or off to safety on the left.
-        withAnimation(.easeIn(duration: Motion.reduced ? 0 : 0.24)) {
-            offset = toss ? CGSize(width: 470, height: 40) : CGSize(width: -760, height: 30)
+        let duration = Motion.reduced ? 0 : (toss ? 0.38 : 0.26)
+        withAnimation(Motion.reduced ? nil : .easeIn(duration: duration)) {
+            isEaten = toss
+            offset = toss ? reach : CGSize(width: -760, height: 30)
         }
-        after(Motion.reduced ? 0 : 0.25) { [weak self] in
+        after(duration) { [weak self] in
             guard let self else { return }
             let wasPicked = viewModel.selectedIDs.contains(item.id)
             if toss {
                 viewModel.selectedIDs.insert(item.id)
-                self.rig.chomp()
-                viewModel.sounds.play(.pick)
+                self.land(at: mouth, color: TPTheme.mustard, strength: 1.5)
+                viewModel.sounds.play(.crunch)
             } else {
                 viewModel.selectedIDs.remove(item.id)
                 viewModel.diary.recordKept(1)
-                viewModel.sounds.play(.spit)
+                viewModel.sounds.play(.pick)
             }
             self.verdicts.append(Verdict(itemID: item.id, toss: toss, wasPicked: wasPicked))
             self.offset = .zero
+            self.isEaten = false
             self.isLeaving = false
         }
     }
@@ -57,138 +61,136 @@ final class SniffSession: ObservableObject {
         viewModel.sounds.play(.spit)
     }
 
-    func restart() {
-        verdicts = []
+    /// Deal the same cards again. Whatever was tossed goes back on the table.
+    func restart(_ viewModel: AppViewModel) {
+        while !verdicts.isEmpty { undo(viewModel) }
         offset = .zero
     }
+}
+
+private struct SniffLayout {
+    let size: CGSize
+
+    var cardWidth: CGFloat { min(430, size.width * 0.48) }
+    var card: CGRect { CGRect(x: 30, y: 30, width: cardWidth, height: size.height - 134) }
+    var art: CGRect {
+        let side = min(size.height, 600, size.width - cardWidth)
+        return CGRect(x: size.width * 1.03 - side, y: size.height - side, width: side, height: side)
+    }
+    var mouth: CGPoint { Logo.mouth(in: art) }
+    var reach: CGSize { CGSize(width: mouth.x - card.midX, height: mouth.y - card.midY) }
 }
 
 /// Goes through Chewy items one card at a time: read it, then keep or toss.
 struct SniffTestView: View {
     @ObservedObject var viewModel: AppViewModel
     @ObservedObject var session: SniffSession
-    @ObservedObject var diary: RaccoonDiary
 
     var body: some View {
-        let deck = session.deck(viewModel)
-        ZStack {
-            TPTheme.blazeGradient
-            Canvas { g, size in
-                // Street light and pavement, same as the stage
-                let x = size.width - 160
-                g.fill(RaccoonArt.ellipse(x, size.height - 200, 250, 250), with: .color(TPTheme.fixed(0xFF9628)))
-                g.fill(RaccoonArt.ellipse(x, size.height - 200, 184, 184), with: .color(TPTheme.fixed(0xFFAC45)))
-                g.fill(Path(CGRect(x: 0, y: size.height - 54, width: size.width, height: 54)), with: .color(TPTheme.fixed(0xC94B00)))
-                g.fill(RaccoonArt.ellipse(x + 12, size.height - 28, 138, 14), with: .color(TPTheme.fixed(0x7A2A00)))
-            }
-            .accessibilityHidden(true)
-            HStack(alignment: .bottom, spacing: 0) {
-                VStack(spacing: 18) {
-                    if let top = deck.first {
-                        ZStack {
-                            ForEach(Array(deck.prefix(3).enumerated().reversed()), id: \.element.id) { depth, item in
-                                card(item, depth: depth, left: deck.count)
-                            }
-                        }
-                        .frame(maxHeight: .infinity)
-                        controls(top)
-                    } else {
-                        finished
-                    }
-                }
-                .frame(maxWidth: 420, maxHeight: .infinity)
-                .padding(.leading, 30)
-                .zIndex(1)
-
-                Spacer(minLength: 0)
-                sniffer(deck.first)
-            }
-            .padding(.vertical, 24)
+        GeometryReader { proxy in
+            scene(SniffLayout(size: proxy.size))
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .offset(y: session.thud)
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TPTheme.canvasBackground)
     }
 
-    // MARK: Raccoon
-
-    private func sniffer(_ item: CleanupItem?) -> some View {
-        // Lean toward the card as it gets dragged to the right.
-        let pull = clamp(session.offset.width / 260, 0, 1)
-        session.rig.anticipation = pull
-        session.rig.focus = item == nil ? nil : CGPoint(x: -120 + session.offset.width * 0.6, y: 60 + session.offset.height * 0.5)
-        return VStack(spacing: 14) {
-            SpeechBubbleDown(text: line(for: item))
-                .frame(maxWidth: 250)
-            LiveRaccoon(rig: session.rig, anchor: session.anchor, mood: item == nil ? .nom : .sniffing, hat: diary.rank.hat, height: 330)
+    private func scene(_ layout: SniffLayout) -> some View {
+        let deck = session.deck(viewModel)
+        return ZStack(alignment: .topLeading) {
+            LogoScene(size: layout.size, art: layout.art)
+            SpeechBubble(text: line(for: deck.first), art: layout.art)
+            if let top = deck.first {
+                ZStack {
+                    ForEach(Array(deck.prefix(3).enumerated().reversed()), id: \.element.id) { depth, item in
+                        card(item, depth: depth, left: deck.count, layout: layout)
+                    }
+                }
+                .frame(width: layout.card.width, height: layout.card.height)
+                .offset(x: layout.card.minX, y: layout.card.minY)
+                controls(top, layout: layout)
+                    .frame(width: layout.card.width)
+                    .offset(x: layout.card.minX, y: layout.card.maxY + 26)
+            } else {
+                finished
+                    .frame(width: layout.card.width, alignment: .leading)
+                    .offset(x: layout.card.minX, y: layout.card.minY)
+            }
+            TossLayer(engine: session)
         }
-        .frame(width: 320)
     }
 
     private func line(for item: CleanupItem?) -> String {
         guard let item else { return "Good sniffing." }
-        if session.offset.width > 60 { return "Yes. Yes. In the mouth." }
-        if session.offset.width < -60 { return "Keeping it? Your call." }
-        guard let modified = item.lastModified else { return "No idea how old this is. Read the card." }
+        if !session.isLeaving {
+            if session.offset.width > 60 { return "Yes. In the can." }
+            if session.offset.width < -60 { return "Keeping it? Your call." }
+        }
+        guard let modified = item.lastModified else { return "No idea how old this is." }
         let days = Int(Date().timeIntervalSince(modified) / 86_400)
-        if days > 180 { return "Untouched for \(days / 30) months. Smells old." }
+        if days > 150 { return "Untouched for \(days / 30) months. Smells old." }
         if days > 45 { return "Nobody's touched this in \(days) days." }
-        return "Still fresh. Changed \(days < 1 ? "today" : days == 1 ? "yesterday" : "\(days) days ago")."
+        return "Still fresh."
     }
 
     // MARK: Card
 
-    private func card(_ item: CleanupItem, depth: Int, left: Int) -> some View {
+    private func card(_ item: CleanupItem, depth: Int, left: Int, layout: SniffLayout) -> some View {
         let isTop = depth == 0
         let x = isTop ? session.offset.width : 0
-        let eaten = isTop && session.isLeaving && x > 0
-        return VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .top, spacing: 12) {
-                ItemTile(symbol: item.systemImage, color: TPTheme.mustard, size: 50)
+        let eaten = isTop && session.isEaten
+        let compact = layout.size.height < 640
+        return VStack(alignment: .leading, spacing: compact ? 10 : 14) {
+            HStack(spacing: 13) {
+                ItemTile(symbol: item.systemImage, color: TPTheme.mustard, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                        .font(TPFont.title(20))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Last changed \(item.formattedLastModified)")
-                        .font(.system(size: 12))
+                        .font(TPFont.title(21))
+                        .lineLimit(2)
+                    Text("Last changed \(item.formattedLastModified), \(left) left")
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Text("\(left) left")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
             }
             Text(item.formattedSize)
-                .font(TPFont.poster(52))
+                .font(TPFont.poster(compact ? 52 : 70))
+                .lineLimit(1)
+                .frame(height: compact ? 48 : 64)
             fact("What is this?", item.whatIsThis)
             fact("If you toss it", item.whatHappensIfDeleted)
             Spacer(minLength: 0)
             Text(item.displayPath)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: 430, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(TPTheme.cardSurface))
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(TPTheme.soot.opacity(0.2)).offset(y: 8)
+                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(TPTheme.cardSurface)
+            }
+        )
         .overlay(alignment: .topTrailing) { if isTop { stamp("Toss", color: TPTheme.acid, tilt: 8, show: x / 90) } }
         .overlay(alignment: .topLeading) { if isTop { stamp("Keep", color: TPTheme.sky, tilt: -8, show: -x / 90) } }
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(TPTheme.cardHoverBorder, lineWidth: 1))
-        .scaleEffect(eaten ? 0.12 : 1 - CGFloat(depth) * 0.045)
-        .rotationEffect(.degrees(isTop ? Double(x) / 26 : Double(depth) * (depth == 1 ? 2.2 : -1.6)))
-        .offset(x: x, y: (isTop ? session.offset.height : 0) + CGFloat(depth) * 13)
+        .scaleEffect(eaten ? 0.04 : 1 - CGFloat(depth) * 0.02)
+        .rotationEffect(.degrees(isTop ? (eaten ? 24 : Double(x) / 22) : (depth == 1 ? -2 : 2.2)))
+        .offset(x: x, y: (isTop ? session.offset.height : 0) + CGFloat(depth) * 9)
+        .animation(Motion.reduced ? nil : TPTheme.spring, value: depth)
+        .transition(.identity)
         .allowsHitTesting(isTop)
         .accessibilityHidden(!isTop)
         .gesture(
             DragGesture(minimumDistance: 4)
                 .onChanged { if !session.isLeaving { session.offset = $0.translation } }
                 .onEnded { value in
-                    if value.translation.width > 120 {
-                        session.judge(item, toss: true, viewModel: viewModel)
-                    } else if value.translation.width < -120 {
-                        session.judge(item, toss: false, viewModel: viewModel)
+                    if abs(value.translation.width) > 100 {
+                        judge(item, toss: value.translation.width > 0, layout: layout)
                     } else {
                         withAnimation(TPTheme.spring) { session.offset = .zero }
                     }
@@ -196,11 +198,15 @@ struct SniffTestView: View {
         )
     }
 
+    private func judge(_ item: CleanupItem, toss: Bool, layout: SniffLayout) {
+        session.judge(item, toss: toss, mouth: layout.mouth, reach: layout.reach, viewModel: viewModel)
+    }
+
     private func fact(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 13, weight: .bold))
+            Text(title).font(.system(size: 14, weight: .bold))
             Text(text)
-                .font(.system(size: 13))
+                .font(.system(size: 14))
                 .lineLimit(5)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -208,19 +214,20 @@ struct SniffTestView: View {
 
     private func stamp(_ word: String, color: Color, tilt: Double, show: CGFloat) -> some View {
         Text(word)
-            .font(TPFont.poster(40))
+            .font(TPFont.poster(46))
             .foregroundStyle(TPTheme.soot)
             .padding(.horizontal, 14)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(TPTheme.soot, lineWidth: 4))
             .rotationEffect(.degrees(tilt))
-            .opacity(Double(clamp(show, 0, 1)))
-            .padding(16)
+            .opacity(session.isEaten ? 0 : Double(clamp(show, 0, 1)))
+            .padding(20)
             .accessibilityHidden(true)
     }
 
-    private func controls(_ item: CleanupItem) -> some View {
+    private func controls(_ item: CleanupItem, layout: SniffLayout) -> some View {
         HStack(spacing: 10) {
-            Button { session.judge(item, toss: false, viewModel: viewModel) } label: {
+            Button { judge(item, toss: false, layout: layout) } label: {
                 Label("Keep", systemImage: "arrow.left").frame(maxWidth: .infinity)
             }
             .buttonStyle(ChunkyButtonStyle(kind: .onBlaze, large: true))
@@ -236,7 +243,7 @@ struct SniffTestView: View {
             .help("Take back the last one (⌘Z)")
             .accessibilityLabel("Undo last decision")
 
-            Button { session.judge(item, toss: true, viewModel: viewModel) } label: {
+            Button { judge(item, toss: true, layout: layout) } label: {
                 Label("Toss", systemImage: "arrow.right").frame(maxWidth: .infinity)
             }
             .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true))
@@ -251,56 +258,29 @@ struct SniffTestView: View {
         let tossed = session.verdicts.filter { $0.toss && viewModel.selectedIDs.contains($0.itemID) }.count
         let kept = session.verdicts.filter { !$0.toss }.count
         return VStack(alignment: .leading, spacing: 14) {
-            Spacer()
-            Text(session.verdicts.isEmpty ? "Nothing to sniff" : "All sniffed")
-                .font(TPFont.poster(76))
-                .lineLimit(2)
+            Text(session.verdicts.isEmpty ? "No cards left" : "All sniffed")
+                .font(TPFont.poster(82))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(session.verdicts.isEmpty
-                 ? "No chewy items on this Mac right now."
+                 ? "Every chewy item has been dealt with."
                  : "You kept \(kept) and picked \(tossed). Nothing has moved yet.")
                 .font(.system(size: 16, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 if tossed > 0 {
-                    Button("Review and toss") { viewModel.confirmMoveSelectedToTrash() }
-                        .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true))
-                }
-                if session.verdicts.isEmpty {
-                    Button("Back to the alley") { viewModel.openSection(.overview) }
+                    Button("Review \(ByteFormat.string(from: viewModel.selectedTotalBytes))") { viewModel.confirmMoveSelectedToTrash() }
                         .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true))
                 } else {
-                    Button("Sniff again") { session.restart() }
+                    Button("Back to the alley") { viewModel.openSection(.overview) }
+                        .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true))
+                }
+                if !session.verdicts.isEmpty {
+                    Button("Sniff again") { session.restart(viewModel) }
                         .buttonStyle(ChunkyButtonStyle(kind: .onBlaze, large: true))
                 }
             }
-            Spacer()
         }
         .foregroundStyle(TPTheme.soot)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Speech for a raccoon who is underneath it.
-private struct SpeechBubbleDown: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(TPTheme.soot)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(TPTheme.bone)
-                    .overlay(alignment: .bottom) {
-                        Path { p in
-                            p.m(0, 0); p.l(20, 0); p.l(12, 13); p.closeSubpath()
-                        }
-                        .fill(TPTheme.bone)
-                        .frame(width: 20, height: 13)
-                        .offset(y: 12)
-                    }
-            )
     }
 }

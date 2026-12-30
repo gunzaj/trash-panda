@@ -6,18 +6,18 @@ struct RaccoonRank: Identifiable, Equatable {
     let id: Int
     let title: String
     let threshold: Int64
-    let perk: String
-    let hat: RaccoonHat
+    /// What he drags home for the shelf.
+    let trophy: String
 
     private static let gb: Int64 = 1_000_000_000
 
     static let all: [RaccoonRank] = [
-        .init(id: 0, title: "Hungry Kit", threshold: 0, perk: "Everyone starts somewhere", hat: .none),
-        .init(id: 1, title: "Curb Crawler", threshold: 2 * gb, perk: "Unlocks the bottle cap", hat: .bottleCap),
-        .init(id: 2, title: "Bin Regular", threshold: 10 * gb, perk: "The bins know his name", hat: .bottleCap),
-        .init(id: 3, title: "Dumpster Duke", threshold: 25 * gb, perk: "Unlocks the traffic cone", hat: .cone),
-        .init(id: 4, title: "Alley Boss", threshold: 60 * gb, perk: "Pigeons step aside", hat: .cone),
-        .init(id: 5, title: "Trash Royalty", threshold: 120 * gb, perk: "Unlocks the crown", hat: .crown)
+        .init(id: 0, title: "Hungry Kit", threshold: 0, trophy: "Tin can"),
+        .init(id: 1, title: "Curb Crawler", threshold: 2 * gb, trophy: "Bottle cap"),
+        .init(id: 2, title: "Bin Regular", threshold: 10 * gb, trophy: "Bin lid"),
+        .init(id: 3, title: "Dumpster Duke", threshold: 25 * gb, trophy: "Traffic cone"),
+        .init(id: 4, title: "Alley Boss", threshold: 60 * gb, trophy: "Street lamp"),
+        .init(id: 5, title: "Trash Royalty", threshold: 120 * gb, trophy: "Crown")
     ]
 
     static func rank(for bytes: Int64) -> RaccoonRank {
@@ -31,7 +31,7 @@ struct RaccoonRank: Identifiable, Equatable {
 
 /// Half of these reward looking before tossing. That balance is a design rule, see DESIGN.md.
 enum RaccoonBadge: String, CaseIterable, Identifiable, Codable {
-    case firstBite, labelReader, cleanPlate, pickyEater, bigGulp, secondThoughts, noseBoop, nightShift
+    case firstBite, labelReader, cleanPlate, pickyEater, bigGulp, secondThoughts, badIdea, nightShift
 
     var id: String { rawValue }
 
@@ -43,7 +43,7 @@ enum RaccoonBadge: String, CaseIterable, Identifiable, Codable {
         case .pickyEater: return "Picky eater"
         case .bigGulp: return "Big gulp"
         case .secondThoughts: return "Second thoughts"
-        case .noseBoop: return "Nose boop"
+        case .badIdea: return "Bad idea"
         case .nightShift: return "Night shift"
         }
     }
@@ -51,12 +51,12 @@ enum RaccoonBadge: String, CaseIterable, Identifiable, Codable {
     var howTo: String {
         switch self {
         case .firstBite: return "Feed him one Safe Snack"
-        case .labelReader: return "Read what 10 different items do"
+        case .labelReader: return "Read what 10 items do"
         case .cleanPlate: return "Finish every Safe Snack in one meal"
         case .pickyEater: return "Keep 5 things in Sniff Test"
-        case .bigGulp: return "Feed him 10 GB of Safe Snacks at once"
+        case .bigGulp: return "Feed him 10 GB at once"
         case .secondThoughts: return "Open the Trash to check on something"
-        case .noseBoop: return "Boop the raccoon 10 times"
+        case .badIdea: return "Poke him 10 times"
         case .nightShift: return "Feed him between 10 pm and 5 am"
         }
     }
@@ -69,7 +69,7 @@ enum RaccoonBadge: String, CaseIterable, Identifiable, Codable {
         case .pickyEater: return "hand.raised.fill"
         case .bigGulp: return "takeoutbag.and.cup.and.straw.fill"
         case .secondThoughts: return "arrow.uturn.backward"
-        case .noseBoop: return "hand.point.up.left.fill"
+        case .badIdea: return "hand.point.up.left.fill"
         case .nightShift: return "moon.stars.fill"
         }
     }
@@ -78,7 +78,7 @@ enum RaccoonBadge: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .firstBite, .cleanPlate, .bigGulp: return TPTheme.acid
         case .labelReader, .pickyEater, .secondThoughts: return TPTheme.sky
-        case .noseBoop, .nightShift: return TPTheme.mustard
+        case .badIdea, .nightShift: return TPTheme.mustard
         }
     }
 }
@@ -100,7 +100,7 @@ final class RaccoonDiary: ObservableObject {
         var safeBytes: Int64 = 0
         var meals = 0
         var biggestMeal: Int64 = 0
-        var boops = 0
+        var pokes = 0
         var kept = 0
         var labelsRead = 0
         var badges: Set<RaccoonBadge> = []
@@ -115,7 +115,7 @@ final class RaccoonDiary: ObservableObject {
     init(demo: Bool) {
         persists = !demo
         if demo {
-            page = Page(safeBytes: 18_400_000_000, meals: 6, biggestMeal: 7_900_000_000, boops: 4, kept: 3, labelsRead: 7,
+            page = Page(safeBytes: 18_400_000_000, meals: 6, biggestMeal: 7_900_000_000, pokes: 4, kept: 3, labelsRead: 7,
                         badges: [.firstBite, .cleanPlate, .secondThoughts])
         } else if let data = UserDefaults.standard.data(forKey: Self.storageKey),
                   let saved = try? JSONDecoder().decode(Page.self, from: data) {
@@ -132,6 +132,11 @@ final class RaccoonDiary: ObservableObject {
         guard let next = rank.next else { return 1 }
         let span = Double(next.threshold - rank.threshold)
         return min(1, max(0, Double(page.safeBytes - rank.threshold) / span))
+    }
+
+    var nextRankLine: String {
+        guard let next = rank.next else { return "Top of the heap. There is no higher bin." }
+        return "\(ByteFormat.string(from: next.threshold - page.safeBytes)) of Safe Snacks to \(next.title)"
     }
 
     func recordMeal(safeBytes: Int64, finishedEverySafeItem: Bool, at date: Date = Date()) -> MealReport {
@@ -167,10 +172,12 @@ final class RaccoonDiary: ObservableObject {
         save()
     }
 
-    func recordBoop() {
-        page.boops += 1
-        if page.boops >= 10 { page.badges.insert(.noseBoop) }
+    /// Returns true when this poke earned the badge.
+    func recordPoke() -> Bool {
+        page.pokes += 1
+        let earned = page.pokes >= 10 && page.badges.insert(.badIdea).inserted
         save()
+        return earned
     }
 
     func recordTrashVisit() {

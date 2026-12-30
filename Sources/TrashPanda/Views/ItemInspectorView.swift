@@ -206,7 +206,7 @@ struct ItemInspectorView: View {
         } else {
             VStack(spacing: 10) {
                 Spacer()
-                PandaMascotView(size: 72, mood: .ready, live: true)
+                LogoTile(size: 72)
                 Text("Point at something")
                     .font(.headline)
                 Text("He'll tell you what it is and what happens if you toss it.")

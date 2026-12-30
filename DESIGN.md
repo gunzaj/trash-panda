@@ -1,13 +1,13 @@
 ---
 version: 2.0
 name: TrashPanda
-description: A raccoon lives in your Mac's trash can and he is hungry. Hot orange alley light, soot black, neon-green eyes, solid sticker colors, and fat condensed poster type. Every color comes from the app icon.
+description: The raccoon in the logo lives in your Mac's trash can and he is hungry. Hot orange alley light, soot black, neon-green eyes, solid sticker colors, and fat condensed poster type. Every color comes from the app icon.
 
 colors:
   blaze: "#FF7A00"          # the alley. Hero fields only, never small text
   blaze-deep: "#E85D00"     # bottom of the hero gradient
   soot: "#171314"           # ink on any bright color, and the primary button
-  acid: "#8CF01E"           # Safe Snacks. Also the raccoon's eyes
+  acid: "#8CF01E"           # Safe Snacks. Matched to the eyes in the logo
   acid-text: "#2F7A00"      # acid as text, light mode (dark mode uses acid)
   mustard: "#FFCB1F"        # Chewy
   mustard-text: "#8A5A00"
@@ -28,8 +28,9 @@ spacing: { xs: 4, sm: 8, md: 14, lg: 22, xl: 32 }
 
 motion:
   spring: { response: 0.34, damping: 0.68 }
-  toss: 0.62s arc, 1.2 turns, lands in the mouth
-  reduce-motion: raccoon holds a pose, tosses become fades, no crumbs
+  toss: 0.52s arc, just over one turn, shrinks away behind the rim
+  thud: the whole scene drops 5 pt and springs back
+  reduce-motion: snacks are picked at once. No flights, crumbs or thuds
 ---
 
 # TrashPanda design
@@ -39,9 +40,18 @@ mascot hero and flat single-color cards). The palette and voice are TrashPanda's
 
 ## The idea
 
-The raccoon is the interface. Junk is food. Picking something means feeding it to him, by click or by drag.
-He watches the cursor, opens his mouth when a snack comes near, chews, and gets sleepy when there is
-nothing left to eat.
+The logo is the star. Junk is food. Picking something means feeding it to him, by click or by drag.
+He never moves a muscle. That stare is the joke, so everything else does the acting: snacks fly in, crumbs
+fly out, the room thuds, and he passes comment in a speech bubble.
+
+## The logo
+
+`Resources/AppIcon.png` is the only raccoon in the app.
+
+- Never redraw, recolor, crop, stretch, animate or dress it up. No hats, no moods, no badges on top.
+- Two uses: a rounded tile (sidebar, dialogs, empty states) or a full scene. A scene shows the whole square image.
+- A scene is wider than the logo, so it carries on the backdrop with colors sampled from the image's own edge (`LogoScene`).
+- Speech goes in the empty backdrop above his ears. Snacks and crumbs may fly past him. Nothing rests on him.
 
 ## Rules
 

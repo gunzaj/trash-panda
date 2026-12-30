@@ -10,14 +10,22 @@ enum PhotoTour {
     private static var started = false
 
     static func startIfRequested(_ viewModel: AppViewModel) {
-        guard !started, viewModel.isDemo, let path = ProcessInfo.processInfo.environment["TRASHPANDA_TOUR"] else { return }
+        let environment = ProcessInfo.processInfo.environment
+        guard !started, let path = environment["TRASHPANDA_TOUR"] else { return }
+        // Without --demo this moves a planted file for real, so it only runs on GitHub's throwaway Macs.
+        let planted = environment["GITHUB_ACTIONS"] == "true" ? environment["TRASHPANDA_PLANTED"] : nil
+        guard viewModel.isDemo || planted != nil else { return }
         started = true
         setvbuf(stdout, nil, _IOLBF, 0)
-        print("tour started")
+        print("tour started, logo loaded: \(Logo.image != nil)")
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
-            await run(viewModel, folder: folder)
+            if viewModel.isDemo {
+                await run(viewModel, folder: folder)
+            } else if let planted {
+                await runForReal(viewModel, planted: planted, folder: folder)
+            }
             NSApp.terminate(nil)
         }
     }
@@ -26,17 +34,18 @@ enum PhotoTour {
         vm.sounds.isMuted = true
         await pause(1.0)
         shoot("01-scanning", folder)
-        await pause(3.0)
+        await pause(2.5)
         for dark in [false, true] {
             NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             let tone = dark ? "dark" : "light"
-            vm.clearSelection()
             vm.openSection(.overview)
-            await pause(1.0)
+            await pause(0.8)
             shoot("02-stage-\(tone)", folder)
-            vm.openSection(.checkFirst)
+            vm.openSection(.safe)
+            vm.selectedIDs = Set(vm.safeItems.prefix(2).map(\.id))
             await pause(0.8)
             shoot("03-list-\(tone)", folder)
+            vm.clearSelection()
             vm.openSection(.sniffTest)
             await pause(0.8)
             shoot("04-sniff-\(tone)", folder)
@@ -46,48 +55,78 @@ enum PhotoTour {
         }
         NSApp.appearance = NSAppearance(named: .aqua)
         vm.openSection(.sniffTest)
-        await pause(0.6)
-        vm.sniffTest.offset = CGSize(width: 105, height: 10)
         await pause(0.5)
+        vm.sniffTest.offset = CGSize(width: 105, height: 10)
+        await pause(0.4)
         shoot("06-sniff-drag", folder)
         vm.sniffTest.offset = .zero
-        vm.openSection(.overview)
-        vm.selectedIDs = Set(vm.safeItems.sorted { $0.sizeBytes > $1.sizeBytes }.prefix(3).map(\.id))
-        await pause(0.8)
-        shoot("07-stage-picked", folder)
-        vm.clearSelection()
-        await pause(0.4)
 
+        // Feed him three, through the same code a click uses
+        vm.openSection(.overview)
+        await pause(0.6)
+        let layout = StageLayout(size: CGSize(width: 896, height: StageLayout.height))
+        let slots = layout.slots(for: vm.safeItems.count)
+        let biggest = vm.safeItems.sorted { $0.sizeBytes > $1.sizeBytes }
         let framesBefore = vm.stage.frameCount
         let clock = Date()
-        await pause(2)
-        print("stage frame rate: \(Int(Double(vm.stage.frameCount - framesBefore) / Date().timeIntervalSince(clock))) fps")
-
-        // Hold the biggest snack near his mouth
-        vm.stage.draggedID = vm.safeItems.max { $0.sizeBytes < $1.sizeBytes }?.id
-        vm.stage.dragOffset = CGSize(width: -135, height: 100)
-        await pause(0.6)
-        shoot("07b-drag", folder)
-        vm.stage.draggedID = nil
-        vm.stage.dragOffset = .zero
+        for (index, item) in biggest.prefix(3).enumerated() {
+            let snack = StageSnack(id: item.id, itemIDs: [item.id], title: item.title, symbol: item.systemImage, bytes: item.sizeBytes)
+            vm.stage.toss(snack, from: slots[index], layout: layout, sounds: vm.sounds) { vm.selectedIDs.insert(item.id) }
+            await pause(index == 2 ? 0.2 : 0.45)
+        }
+        let seconds = Date().timeIntervalSince(clock)
+        print("stage frame rate: \(Int(Double(vm.stage.frameCount - framesBefore) / seconds)) fps")
+        shoot("07-toss", folder)
+        await pause(1.8)
+        print("idle after toss: \(!vm.stage.isMoving)")
+        vm.stage.hoveredID = biggest[3].id
+        await pause(0.4)
+        shoot("08-stage-picked", folder)
+        vm.stage.hoveredID = nil
 
         vm.selectSafeItems()
+        if let chewy = vm.checkFirstItems.first(where: \.allowsTrash) { vm.selectedIDs.insert(chewy.id) }
         vm.confirmMoveSelectedToTrash()
-        await pause(1.2)
-        shoot("08-confirm", folder)
-        vm.executeMoveToTrash()
         await pause(1.0)
-        print("feast photo at \(vm.feast.map { Date().timeIntervalSince($0.started) } ?? -1)s, chewing lasts \(vm.feast?.chewingTime ?? -1)s")
-        shoot("09-feast", folder)
-        print("feast photo done at \(vm.feast.map { Date().timeIntervalSince($0.started) } ?? -1)s")
-        await pause(4.0)
-        shoot("10-receipt", folder)
+        shoot("09-confirm", folder)
+        vm.executeMoveToTrash()
+        await pause(1.5)
+        shoot("10-feast", folder)
+        await pause(6.0)
+        shoot("11-receipt", folder)
         vm.dismissFeast()
-        await pause(2.6)
-        shoot("11-spotless", folder)
+        await pause(2.2)
+        shoot("12-spotless", folder)
         NSApp.windows.first?.setContentSize(NSSize(width: 980, height: 640))
         await pause(0.8)
-        shoot("12-small-window", folder)
+        shoot("13-small-window", folder)
+        vm.openSection(.sniffTest)
+        await pause(0.6)
+        shoot("14-small-sniff", folder)
+    }
+
+    /// Scans the real home folder, feeds him exactly one planted cache and checks where it went.
+    private static func runForReal(_ vm: AppViewModel, planted: String, folder: URL) async {
+        vm.sounds.isMuted = true
+        for _ in 0..<80 where vm.lastScannedAt == nil { await pause(0.5) }
+        await pause(0.8)
+        shoot("20-real-stage", folder)
+        guard let item = vm.items.first(where: { $0.url.lastPathComponent == planted }) else {
+            print("REAL FAIL: the scan didn't find \(planted)")
+            return
+        }
+        print("real scan: \(vm.items.count) items, nothing picked by default: \(vm.selectedIDs.isEmpty), planted item is \(item.safety.label)")
+        vm.selectedIDs = [item.id]
+        vm.confirmMoveSelectedToTrash()
+        await pause(0.8)
+        let stillThere = FileManager.default.fileExists(atPath: item.url.path)
+        vm.executeMoveToTrash()
+        for _ in 0..<40 where vm.feast?.showsReceipt != true { await pause(0.25) }
+        await pause(2.0)
+        shoot("21-real-receipt", folder)
+        let gone = !FileManager.default.fileExists(atPath: item.url.path)
+        let moved = vm.lastCleanResult?.movedIDs == [item.id]
+        print("REAL \(stillThere && gone && moved ? "PASS" : "FAIL"): untouched until confirmed \(stillThere), moved after \(gone), receipt matches \(moved)")
     }
 
     private static func pause(_ seconds: Double) async {

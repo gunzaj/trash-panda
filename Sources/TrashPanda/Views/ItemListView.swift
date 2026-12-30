@@ -17,49 +17,51 @@ struct ItemListView: View {
     }
 
     var body: some View {
-        // Plain bounded HStack — NEVER HSplitView
-        HStack(spacing: 0) {
-            // Left: Filterable item list
-            VStack(spacing: 0) {
-                sectionHeader
-
-                Divider()
-                    .overlay(TPTheme.divider)
-
-                if filteredItems.isEmpty {
-                    emptyState
-                } else {
-                    ScrollView(.vertical, showsIndicators: true) {
-                        LazyVStack(spacing: 5) {
-                            ForEach(filteredItems) { item in
-                                CleanupItemRow(
-                                    item: item,
-                                    maxBytes: maxItemBytes,
-                                    isChecked: viewModel.isSelected(item),
-                                    isInspected: viewModel.inspectedItemID == item.id,
-                                    onToggleCheck: { viewModel.toggleSelection(for: item) },
-                                    onInspect: { viewModel.inspect(item) }
-                                )
+        VStack(spacing: 14) {
+            banner
+            // Plain bounded HStack, NEVER HSplitView
+            HStack(alignment: .top, spacing: 14) {
+                VStack(spacing: 10) {
+                    filters
+                    if filteredItems.isEmpty {
+                        emptyState
+                    } else {
+                        ScrollView(.vertical, showsIndicators: true) {
+                            LazyVStack(spacing: 2) {
+                                ForEach(filteredItems) { item in
+                                    CleanupItemRow(
+                                        item: item,
+                                        maxBytes: maxItemBytes,
+                                        isChecked: viewModel.isSelected(item),
+                                        isInspected: viewModel.inspectedItemID == item.id,
+                                        onToggleCheck: {
+                                            viewModel.sounds.play(viewModel.isSelected(item) ? .spit : .pick)
+                                            viewModel.toggleSelection(for: item)
+                                        },
+                                        onInspect: { viewModel.inspect(item) }
+                                    )
+                                }
                             }
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(TPTheme.cardSurface))
+                            // Keeps the last row clear of the floating bar
+                            .padding(.bottom, viewModel.selectedItems.isEmpty ? 0 : 76)
                         }
-                        .padding(12)
                     }
                 }
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+
+                ItemInspectorView(
+                    item: viewModel.inspectedItem ?? filteredItems.first,
+                    viewModel: viewModel
+                )
+                .frame(width: 330)
+                .frame(maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .frame(minWidth: 390, maxWidth: .infinity, maxHeight: .infinity)
-            .background(TPTheme.canvasBackground)
-
-            Divider()
-                .overlay(TPTheme.divider)
-
-            // Right: Panda Safety Inspection panel
-            ItemInspectorView(
-                item: viewModel.inspectedItem ?? filteredItems.first,
-                viewModel: viewModel
-            )
-            .frame(width: 348)
-            .frame(maxHeight: .infinity)
         }
+        .padding(14)
+        .background(TPTheme.canvasBackground)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             if viewModel.inspectedItemID == nil || !filteredItems.contains(where: { $0.id == viewModel.inspectedItemID }) {
@@ -71,96 +73,80 @@ struct ItemListView: View {
         }
     }
 
-    private var sectionHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                ItemTile(symbol: section.systemImage, color: sectionAccent, size: 34)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(section.title)
-                        .font(TPFont.title(19))
-                    Text(section.pandaSubtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Text("\(filteredItems.count) \(filteredItems.count == 1 ? "item" : "items")")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(TPTheme.subtleSurface)
-                    .clipShape(Capsule())
+    private var banner: some View {
+        HStack(alignment: .bottom, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(section.title)
+                    .font(TPFont.poster(50))
+                    .frame(height: 48)
+                Text(section.pandaSubtitle)
+                    .font(.system(size: 14, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 520, alignment: .leading)
             }
-
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextField("Filter by name or folder…", text: $viewModel.searchText)
-                        .textFieldStyle(.plain)
-                        .font(.callout)
-                    if !viewModel.searchText.isEmpty {
-                        Button {
-                            viewModel.searchText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(TPTheme.cardSurface)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(TPTheme.cardBorder, lineWidth: 1)
-                )
-
-                Picker("Sort", selection: $viewModel.sortOrder) {
-                    ForEach(SortOrder.allCases) { order in
-                        Text(order.rawValue).tag(order)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(width: 126)
-
-                if section == .safe && !filteredItems.isEmpty {
-                    Button("Select all") {
-                        viewModel.selectSafeItems()
-                    }
-                    .buttonStyle(ChunkyButtonStyle())
-                }
-                if section == .checkFirst && filteredItems.contains(where: \.allowsTrash) {
-                    Button("Start Sniff Test") {
-                        viewModel.openSection(.sniffTest)
-                    }
-                    .buttonStyle(ChunkyButtonStyle())
-                    .help("Go through these one card at a time")
-                }
+            Spacer(minLength: 0)
+            if section == .safe && !viewModel.safeItems.isEmpty {
+                Button("Pick all") { viewModel.selectSafeItems() }
+                    .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true, dimmed: viewModel.isScanning))
+                    .disabled(viewModel.isScanning)
+            }
+            if section == .checkFirst && viewModel.checkFirstItems.contains(where: \.allowsTrash) {
+                Button("Go through them as cards") { viewModel.openSection(.sniffTest) }
+                    .buttonStyle(ChunkyButtonStyle(kind: .soot, large: true))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(TPTheme.headerBackground)
+        .foregroundStyle(TPTheme.soot)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 18)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(sectionAccent))
+    }
+
+    private var filters: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("Filter by name or folder…", text: $viewModel.searchText)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                if !viewModel.searchText.isEmpty {
+                    Button {
+                        viewModel.searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear the filter")
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(TPTheme.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+            Picker("Sort", selection: $viewModel.sortOrder) {
+                ForEach(SortOrder.allCases) { order in
+                    Text(order.rawValue).tag(order)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(width: 126)
+        }
     }
 
     private var emptyState: some View {
         VStack(spacing: 10) {
             Spacer()
-            PandaMascotView(size: 84, mood: .hungry, live: true)
-            Text(viewModel.searchText.isEmpty ? "No \(section.title) here" : "No matches for \"\(viewModel.searchText)\"")
+            LogoTile(size: 84)
+            Text(viewModel.searchText.isEmpty ? "Nothing here" : "No matches for \"\(viewModel.searchText)\"")
                 .font(.headline)
             Text(
                 viewModel.searchText.isEmpty
-                    ? "He looked everywhere. Twice."
+                    ? "He got to it first."
                     : "Try clearing the filter box above."
             )
             .font(.subheadline)

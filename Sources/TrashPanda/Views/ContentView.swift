@@ -13,11 +13,6 @@ struct ContentView: View {
             SidebarView(viewModel: viewModel, diary: viewModel.diary, sounds: viewModel.sounds)
 
             VStack(spacing: 0) {
-                if showsList {
-                    DiskHealthHeader(viewModel: viewModel, diary: viewModel.diary)
-                    TPTheme.divider.frame(height: 1)
-                }
-
                 Group {
                     switch viewModel.selectedSection {
                     case .overview:
@@ -25,18 +20,19 @@ struct ContentView: View {
                     case .safe, .checkFirst, .personal:
                         ItemListView(section: viewModel.selectedSection, viewModel: viewModel)
                     case .sniffTest:
-                        SniffTestView(viewModel: viewModel, session: viewModel.sniffTest, diary: viewModel.diary)
+                        SniffTestView(viewModel: viewModel, session: viewModel.sniffTest)
                     case .den:
                         DenView(viewModel: viewModel, diary: viewModel.diary)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-
-                if showsList {
-                    TPTheme.divider.frame(height: 1)
-                    bottomActionBar
+                .overlay(alignment: .bottom) {
+                    if showsList && !viewModel.selectedItems.isEmpty {
+                        pickedBar.transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
+                .animation(Motion.reduced ? nil : TPTheme.spring, value: viewModel.selectedItems.isEmpty)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -48,7 +44,7 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $viewModel.showingConfirmSheet) {
-            ConfirmTrashSheet(viewModel: viewModel, diary: viewModel.diary)
+            ConfirmTrashSheet(viewModel: viewModel)
         }
         .overlay {
             if let feast = viewModel.feast {
@@ -60,36 +56,36 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.2), value: viewModel.feast?.id)
     }
 
-    private var bottomActionBar: some View {
-        let nothingPicked = viewModel.selectedItems.isEmpty
+    /// Floats over the lists once something is picked.
+    private var pickedBar: some View {
         let busy = viewModel.isScanning || viewModel.isCleaning
+        let count = viewModel.selectedItems.count
         return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(nothingPicked ? "The can is empty" : "\(ByteFormat.string(from: viewModel.selectedTotalBytes)) in the can")
-                    .font(TPFont.title(18))
-                    .contentTransition(.numericText())
-                Text(nothingPicked
-                     ? "Tick something to feed him"
-                     : "\(viewModel.selectedItems.count) \(viewModel.selectedItems.count == 1 ? "item" : "items") picked")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-            .animation(TPTheme.spring, value: viewModel.selectedTotalBytes)
+            Text("\(ByteFormat.string(from: viewModel.selectedTotalBytes)) picked")
+                .font(TPFont.poster(26))
+                .contentTransition(.numericText())
+                .animation(TPTheme.spring, value: viewModel.selectedTotalBytes)
+            Text("\(count) \(count == 1 ? "item" : "items")").font(.system(size: 13, weight: .semibold))
             Spacer()
-            if !nothingPicked {
-                Button("Spit it out") { viewModel.clearSelection() }
-                    .buttonStyle(ChunkyButtonStyle())
-                    .help("Unpick everything")
+            Button("Spit it out") {
+                viewModel.clearSelection()
+                viewModel.sounds.play(.spit)
             }
-            Button("Pick all Safe Snacks") { viewModel.selectSafeItems() }
-                .buttonStyle(ChunkyButtonStyle(dimmed: viewModel.safeItems.isEmpty || busy))
-                .disabled(viewModel.safeItems.isEmpty || busy)
-            Button("Feed the panda") { viewModel.confirmMoveSelectedToTrash() }
-                .buttonStyle(ChunkyButtonStyle(kind: .acid, large: true, dimmed: nothingPicked || busy))
-                .disabled(nothingPicked || busy)
+            .buttonStyle(ChunkyButtonStyle(kind: .onBlaze, large: true, dimmed: busy))
+            .disabled(busy)
+            .help("Unpick everything")
+            Button("Review and swallow") { viewModel.confirmMoveSelectedToTrash() }
+                .buttonStyle(ChunkyButtonStyle(kind: .acid, large: true, dimmed: busy))
+                .disabled(busy)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(TPTheme.headerBackground)
+        .foregroundStyle(TPTheme.bone)
+        .padding(.leading, 20)
+        .padding(.trailing, 11)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(TPTheme.soot))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
     }
 }

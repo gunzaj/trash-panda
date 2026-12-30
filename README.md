@@ -30,15 +30,15 @@ Every item includes a **Panda Safety Inspection** panel showing:
 
 ## Feeding the raccoon
 
-- **Dumpster Dive:** your Safe Snacks are stickers on the alley wall, bigger junk on bigger stickers. Click one or drag it to his mouth. He watches your cursor, chews, and keeps a running total on the can. Click an empty outline to take something back.
+- **Dumpster Dive:** your Safe Snacks are stickers in the alley. Click one or drag it to the can. Click an empty outline to take something back.
 - **Sniff Test:** Chewy items come up one card at a time, with what each one is and what happens if you toss it. Drag, or press ← to keep and → to toss. ⌘Z takes back the last one.
-- **The Den:** rank, hats and badges.
+- **The Den:** every rank adds something he dragged home to the shelf, from a tin can to a crown. Badges sit below.
 
 Feeding only *picks* an item. Nothing moves until you confirm, and then it goes to the Trash.
 
 The game can't push you into deleting something you need. Rank counts Safe Snacks only, badges also reward reading, keeping and double-checking, and there are no streaks or reminders. Rank and badges are stored on your Mac as sizes and counts, never file names.
 
-Sounds have a switch at the top of the sidebar. With **Reduce Motion** on in macOS, the raccoon holds still.
+Sounds have a switch at the top of the sidebar. With **Reduce Motion** on in macOS, nothing flies.
 
 ### Try it without touching your files
 

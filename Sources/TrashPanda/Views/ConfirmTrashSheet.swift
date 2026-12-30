@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ConfirmTrashSheet: View {
     @ObservedObject var viewModel: AppViewModel
-    @ObservedObject var diary: RaccoonDiary
 
     private var selected: [CleanupItem] {
         viewModel.selectedItems.sorted { $0.sizeBytes > $1.sizeBytes }
@@ -15,13 +14,13 @@ struct ConfirmTrashSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
-                PandaMascotView(size: 84, mood: .jackpot, hat: diary.rank.hat, live: true)
+                LogoTile(size: 78)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Feed him \(ByteFormat.string(from: viewModel.selectedTotalBytes))?")
                         .font(TPFont.poster(38))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text("\(selected.count) \(selected.count == 1 ? "item moves" : "items move") to your Mac's Trash. Nothing is deleted, and you can put anything back until you empty it.")
+                    Text("\(selected.count) \(selected.count == 1 ? "item moves" : "items move") to your Mac's Trash. You can put anything back until you empty it.")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

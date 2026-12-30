@@ -53,6 +53,8 @@ enum TPTheme {
     static let cardBorder = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.09)
     static let cardHoverBorder = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.30, darkAlpha: 0.28)
     static let divider = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.08)
+    /// Soot in light mode, bone in dark.
+    static let ink = adaptive(light: 0x171314, dark: 0xF6F1ED)
     static let slateBar = adaptive(light: 0xA39C99, dark: 0x5C5557)
 
     static let blazeGradient = LinearGradient(colors: [blaze, blazeDeep], startPoint: .top, endPoint: .bottom)
@@ -76,6 +78,10 @@ enum Motion {
     static var reduced: Bool {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
+}
+
+func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+    min(high, max(low, value))
 }
 
 /// Runs a main-actor closure after a delay.

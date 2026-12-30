@@ -33,20 +33,15 @@ struct OverviewView: View {
                 HStack(alignment: .top, spacing: 14) {
                     PileCard(
                         safety: .safe, bytes: viewModel.safeTotalBytes, count: viewModel.safeItems.count,
-                        description: "Caches and logs your apps remake on their own.",
-                        buttonTitle: "See the list"
+                        description: "Your Mac remakes these when it needs them."
                     ) { viewModel.openSection(.safe) }
-
                     PileCard(
                         safety: .checkFirst, bytes: viewModel.checkFirstTotalBytes, count: viewModel.checkFirstItems.count,
-                        description: "Installers, simulators and AI models. Decide one at a time.",
-                        buttonTitle: "Start Sniff Test"
-                    ) { viewModel.openSection(.sniffTest) }
-
+                        description: "Look before you toss. One at a time."
+                    ) { viewModel.openSection(.checkFirst) }
                     PileCard(
                         safety: .personal, bytes: viewModel.personalTotalBytes, count: viewModel.personalItems.count,
-                        description: "Your own big files. He never picks these for you.",
-                        buttonTitle: "Browse files"
+                        description: "Your own files. He keeps his paws off."
                     ) { viewModel.openSection(.personal) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -130,41 +125,42 @@ struct OverviewView: View {
     }
 }
 
-/// One of the three piles, filled with its safety color.
+/// One of the three piles, filled with its safety color. The whole card opens the list.
 private struct PileCard: View {
     let safety: SafetyLevel
     let bytes: Int64
     let count: Int
     let description: String
-    let buttonTitle: String
     let action: () -> Void
     @StateObject private var hover = HoverState()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(safety.label).font(.system(size: 14, weight: .bold))
-                Spacer()
-                Text("\(count) \(count == 1 ? "item" : "items")")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(safety.label)
+                    Spacer()
+                    Text("\(count) \(count == 1 ? "item" : "items")").monospacedDigit()
+                }
+                .font(.system(size: 14, weight: .bold))
+                Text(bytes > 0 ? ByteFormat.string(from: bytes) : "None")
+                    .font(TPFont.poster(46))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(description)
+                    .font(.system(size: 14, weight: .medium))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(bytes > 0 ? ByteFormat.string(from: bytes) : "None")
-                .font(TPFont.poster(46))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(description)
-                .font(.system(size: 13, weight: .medium))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 12)
-            Button(buttonTitle, action: action)
-                .buttonStyle(ChunkyButtonStyle(kind: .soot, dimmed: count == 0))
-                .disabled(count == 0)
+            .foregroundStyle(TPTheme.soot)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 15)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(safety.color))
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(TPTheme.soot)
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(safety.color))
-        .offset(y: hover.isHovered ? -3 : 0)
+        .buttonStyle(.plain)
+        .offset(y: hover.isHovered && !Motion.reduced ? -4 : 0)
         .animation(TPTheme.spring, value: hover.isHovered)
         .onHover { hover.isHovered = $0 }
     }

@@ -8,12 +8,14 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                PandaMascotView(size: 38, hat: diary.rank.hat)
+                LogoTile(size: 46)
                 VStack(alignment: .leading, spacing: -1) {
-                    Text("TrashPanda").font(TPFont.poster(25))
-                    Text(viewModel.isDemo ? "Demo, no real files" : "Eats junk, not files")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                    Text("TrashPanda").font(TPFont.poster(27))
+                    if viewModel.isDemo {
+                        Text("Demo, no real files")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
                 Button { sounds.isMuted.toggle() } label: {
@@ -75,7 +77,7 @@ struct SidebarView: View {
         .tpHoverCard()
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
-        .help("See rank, hats and badges")
+        .help("See rank, shelf and badges")
     }
 
     private var trashCard: some View {
@@ -124,11 +126,11 @@ private struct SidebarNavButton: View {
                 Image(systemName: section.systemImage)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(TPTheme.soot)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 28, height: 28)
                     .background(isSelected ? TPTheme.bone : accent)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(section.title)
-                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(isSelected ? TPTheme.soot : Color.primary)
                     .lineLimit(1)
                 Spacer(minLength: 4)

@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -29,31 +29,54 @@ jobs:
         # Optimized like a release, plus the photo tour that release builds leave out
         run: swift build -c release -Xswiftc -DDEBUG 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
-      - name: Photograph every screen (sample data, no real files)
-        timeout-minutes: 4
+      - name: Assemble a preview app
+        # A real bundle, so AppKit gives it a proper window and it can load the logo
         run: |
-          mkdir -p shots
-          BIN=.build/release/TrashPanda
-          # A real bundle, so AppKit gives it a proper window
-          mkdir -p Preview.app/Contents/MacOS
-          cp "$BIN" Preview.app/Contents/MacOS/TrashPanda
+          mkdir -p shots Preview.app/Contents/MacOS Preview.app/Contents/Resources
+          cp .build/release/TrashPanda Preview.app/Contents/MacOS/TrashPanda
+          cp Resources/AppIcon.png Preview.app/Contents/Resources/TrashPandaMascot.png
           printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>TrashPanda</string><key>CFBundleIdentifier</key><string>com.gunzaj.trashpanda.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>' > Preview.app/Contents/Info.plist
-          TRASHPANDA_TOUR="$PWD/shots" Preview.app/Contents/MacOS/TrashPanda --demo > tour.log 2>&1 &
+          cat > tour.sh <<'EOF'
+          "$PWD/Preview.app/Contents/MacOS/TrashPanda" "$@" >> tour.log 2>&1 &
           PID=$!
           for i in $(seq 75); do kill -0 $PID 2>/dev/null || break; sleep 1; done
           if kill -0 $PID 2>/dev/null; then
             echo "Tour did not finish. Main thread was here:"
             sample $PID 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-190 || true
             kill -9 $PID
-            STUCK=1
+            exit 1
           fi
+          wait $PID
+          EOF
+
+      # GitHub's Intel Macs have no graphics card, so they only check that the app compiles.
+      - name: Photograph every screen (sample data, no real files)
+        if: ${{ !contains(matrix.os, 'intel') }}
+        timeout-minutes: 4
+        run: TRASHPANDA_TOUR="$PWD/shots" bash tour.sh --demo
+
+      - name: Scan and trash one planted file for real
+        if: ${{ !contains(matrix.os, 'intel') }}
+        timeout-minutes: 4
+        run: |
+          CACHES="$HOME/Library/Caches"
+          mkdir -p "$CACHES/com.example.junkdrawer" "$CACHES/com.example.keepme"
+          head -c 90000000 /dev/urandom > "$CACHES/com.example.junkdrawer/blob"
+          head -c 60000000 /dev/urandom > "$CACHES/com.example.keepme/blob"
+          TRASHPANDA_TOUR="$PWD/shots" TRASHPANDA_PLANTED=com.example.junkdrawer bash tour.sh
+          grep "REAL PASS" tour.log
+          test ! -e "$CACHES/com.example.junkdrawer"
+          test -e "$CACHES/com.example.keepme/blob" && echo "The other cache was left alone"
+
+      - name: Show the photos in the log
+        if: ${{ always() && !contains(matrix.os, 'intel') }}
+        run: |
           cat tour.log; ls -la shots
           for f in shots/*.png; do
             [ -f "$f" ] || continue
             sips -s format jpeg -s formatOptions 72 --resampleWidth 1500 "$f" --out /tmp/s.jpg >/dev/null
             echo "@@SHOT $(basename "$f" .png)"; base64 -i /tmp/s.jpg | fold -w 4000; echo "@@END"
           done
-          [ -z "${STUCK:-}" ] && [ -n "$(ls shots)" ]
 
       - name: Upload
         if: always()
