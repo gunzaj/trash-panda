@@ -85,14 +85,31 @@ struct SidebarView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("In the Trash").font(TPFont.title(16))
                 Spacer()
-                Text(ByteFormat.string(from: viewModel.trashBytes)).font(TPFont.title(16))
+                switch viewModel.trashSize {
+                case .measured(let bytes):
+                    Text(ByteFormat.string(from: bytes)).font(TPFont.title(16))
+                case .locked:
+                    Label("Locked", systemImage: "lock.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                case .unknown:
+                    Text("–").font(TPFont.title(16)).foregroundStyle(.secondary)
+                        .accessibilityLabel("Not measured yet")
+                }
             }
-            Text("Everything he eats lands here. Put anything back until you empty it.")
+            Text(viewModel.trashSize == .locked
+                 ? "macOS won't let him look inside, so he can't tell you the size. Full Disk Access fixes that."
+                 : "Everything he eats lands here. Put anything back until you empty it.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Open the Trash") { viewModel.openTrashInFinder() }
                 .buttonStyle(ChunkyButtonStyle())
+            if viewModel.trashSize == .locked {
+                Button("Let him look") { viewModel.openFullDiskAccessSettings() }
+                    .buttonStyle(ChunkyButtonStyle())
+                    .help("Opens Full Disk Access in System Settings. Turn on TrashPanda, then reopen it.")
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

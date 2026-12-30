@@ -293,24 +293,20 @@ struct DiskScanner: Sendable {
             }
         }
 
-        // 7. Current Trash size (informational banner only)
-        var trashBytes: Int64 = 0
+        // 7. Current Trash size (informational only)
+        var trashSize = TrashSize.unknown
         if !cancelled {
             progress("Peeking into the Trash…")
-            let trashURL = homeURL.appendingPathComponent(".Trash").standardizedFileURL
-            if !isSymbolicLink(trashURL) {
-                let trashMeasurement = measureSizeAndModifiedDate(of: trashURL, fm: fm)
-                if trashMeasurement.cancelled { cancelled = true }
-                skippedProtected += trashMeasurement.permissionErrors
-                trashBytes = trashMeasurement.bytes
-            }
+            trashSize = measureTrash()
+            if trashSize == .locked { skippedProtected += 1 }
+            if Task.isCancelled { cancelled = true }
         }
 
         if cancelled {
             return ScanResult(
                 diskStats: diskStats,
                 items: [],
-                trashBytes: 0,
+                trashSize: .unknown,
                 skippedProtectedFolders: skippedProtected,
                 scannedAt: Date(),
                 wasCancelled: true
@@ -322,16 +318,42 @@ struct DiskScanner: Sendable {
         return ScanResult(
             diskStats: diskStats,
             items: items,
-            trashBytes: trashBytes,
+            trashSize: trashSize,
             skippedProtectedFolders: skippedProtected,
             scannedAt: Date(),
             wasCancelled: false
         )
     }
 
+    /// Size of the Trash, or `.locked` when macOS won't let us list it.
+    /// Without Full Disk Access the folder exists but can't be read, so adding up its files gives a false zero.
+    func measureTrash() -> TrashSize {
+        let fm = FileManager.default
+        let homeURL = fm.homeDirectoryForCurrentUser.standardizedFileURL
+        let trashURL = homeURL.appendingPathComponent(".Trash")
+        if isSymbolicLink(trashURL) { return .unknown }
+        do {
+            _ = try fm.contentsOfDirectory(atPath: trashURL.path)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return .measured(0)
+        } catch {
+            return .locked
+        }
+
+        // Finder shows files deleted from iCloud Drive in the same Trash, but they live in their own folder.
+        let iCloudTrashURL = homeURL.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/.Trash")
+        var bytes: Int64 = 0
+        for url in [trashURL, iCloudTrashURL] {
+            let measurement = measureSizeAndModifiedDate(of: url, fm: fm)
+            if measurement.cancelled { return .unknown }
+            bytes += measurement.bytes
+        }
+        return .measured(bytes)
+    }
+
     // MARK: - Helpers
 
-    private func readDiskStats(for url: URL) -> DiskStats {
+    func readDiskStats(for url: URL) -> DiskStats {
         do {
             let values = try url.resourceValues(forKeys: [
                 .volumeNameKey,

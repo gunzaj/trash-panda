@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
@@ -42,6 +43,9 @@ struct ContentView: View {
             if viewModel.lastScannedAt == nil && !viewModel.isScanning {
                 viewModel.startScan()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            viewModel.refreshTrash()
         }
         .sheet(isPresented: $viewModel.showingConfirmSheet) {
             ConfirmTrashSheet(viewModel: viewModel)

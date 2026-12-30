@@ -41,6 +41,11 @@ enum PhotoTour {
             vm.openSection(.overview)
             await pause(0.8)
             shoot("02-stage-\(tone)", folder)
+            let trash = vm.trashSize
+            vm.trashSize = .locked
+            await pause(0.8)
+            shoot("02b-trash-locked-\(tone)", folder)
+            vm.trashSize = trash
             vm.openSection(.safe)
             vm.selectedIDs = Set(vm.safeItems.prefix(2).map(\.id))
             await pause(0.8)
@@ -212,7 +217,26 @@ enum PhotoTour {
         shoot("21-real-receipt", folder)
         let gone = !FileManager.default.fileExists(atPath: item.url.path)
         let moved = vm.lastCleanResult?.movedIDs == [item.id]
+        await checkTheTrash(vm, atLeast: item.sizeBytes)
         print("REAL \(stillThere && gone && moved ? "PASS" : "FAIL"): untouched until confirmed \(stillThere), moved after \(gone), receipt matches \(moved)")
+    }
+
+    /// The Trash card shows a real size when macOS allows it, and never a false zero when it doesn't.
+    private static func checkTheTrash(_ vm: AppViewModel, atLeast bytes: Int64) async {
+        for _ in 0..<80 where vm.isScanning { await pause(0.5) }
+        let open = vm.trashSize
+        print("TRASH \(open == .locked || (open.bytes ?? 0) >= bytes ? "PASS" : "FAIL"): after the meal it reads \(open)")
+
+        // Take the read permission away, the way macOS does without Full Disk Access, and come back to the app.
+        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path
+        let closed = chmod(path, 0) == 0
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        await pause(1.5)
+        print("TRASH \(vm.trashSize == .locked ? "PASS" : "FAIL"): unreadable (chmod worked: \(closed)) reads \(vm.trashSize)")
+        _ = chmod(path, 0o700)
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        await pause(1.5)
+        print("TRASH \(vm.trashSize == open ? "PASS" : "FAIL"): readable again reads \(vm.trashSize)")
     }
 
     private static func pause(_ seconds: Double) async {

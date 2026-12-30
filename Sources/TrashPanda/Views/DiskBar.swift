@@ -11,13 +11,14 @@ struct DiskBar: View {
     }
 
     private var segments: [Segment] {
-        let known = viewModel.safeTotalBytes + viewModel.checkFirstTotalBytes + viewModel.personalTotalBytes + viewModel.trashBytes
+        let trashBytes = viewModel.trashSize.bytes ?? 0
+        let known = viewModel.safeTotalBytes + viewModel.checkFirstTotalBytes + viewModel.personalTotalBytes + trashBytes
         return [
-            Segment(id: "Everything else", bytes: max(0, viewModel.diskStats.usedBytes - known), color: TPTheme.slateBar),
+            Segment(id: viewModel.trashSize == .locked ? "Everything else, Trash included" : "Everything else", bytes: max(0, viewModel.diskStats.usedBytes - known), color: TPTheme.slateBar),
             Segment(id: "Not Food", bytes: viewModel.personalTotalBytes, color: TPTheme.sky),
             Segment(id: "Chewy", bytes: viewModel.checkFirstTotalBytes, color: TPTheme.mustard),
             Segment(id: "Safe Snacks", bytes: viewModel.safeTotalBytes, color: TPTheme.acid),
-            Segment(id: "In the Trash", bytes: viewModel.trashBytes, color: TPTheme.ink)
+            Segment(id: "In the Trash", bytes: trashBytes, color: TPTheme.ink)
         ]
     }
 

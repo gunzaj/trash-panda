@@ -68,6 +68,8 @@ jobs:
           head -c 60000000 /dev/urandom > "$CACHES/com.example.keepme/blob"
           TRASHPANDA_TOUR="$PWD/shots" TRASHPANDA_PLANTED=com.example.junkdrawer bash tour.sh
           grep "REAL PASS" tour.log
+          grep "TRASH " tour.log
+          if grep -q "TRASH FAIL" tour.log; then exit 1; fi
           test ! -e "$CACHES/com.example.junkdrawer"
           test -e "$CACHES/com.example.keepme/blob" && echo "The other cache was left alone"
 

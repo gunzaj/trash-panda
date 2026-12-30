@@ -9,7 +9,7 @@ final class AppViewModel: ObservableObject {
     @Published var items: [CleanupItem] = []
     @Published var selectedIDs: Set<String> = []
     @Published var inspectedItemID: String?
-    @Published var trashBytes: Int64 = 0
+    @Published var trashSize: TrashSize = .unknown
     @Published var skippedProtectedFolders: Int = 0
     @Published var lastScannedAt: Date?
 
@@ -40,6 +40,7 @@ final class AppViewModel: ObservableObject {
     private let cleaner = TrashCleaner()
     private var scanTask: Task<Void, Never>?
     private var scanGeneration = 0
+    private var trashTask: Task<Void, Never>?
 
     init(isDemo: Bool = DemoData.isEnabled) {
         self.isDemo = isDemo
@@ -170,7 +171,7 @@ final class AppViewModel: ObservableObject {
     private func apply(_ result: ScanResult) {
         diskStats = result.diskStats
         items = result.items
-        trashBytes = result.trashBytes
+        trashSize = result.trashSize
         skippedProtectedFolders = result.skippedProtectedFolders
         lastScannedAt = result.scannedAt
 
@@ -189,6 +190,25 @@ final class AppViewModel: ObservableObject {
         scanStatusMessage = "Scan complete"
     }
 
+    /// The Trash changes while the app sits in the background, so look again whenever the user comes back.
+    /// A running scan reads it anyway.
+    func refreshTrash() {
+        guard !isDemo, !isScanning, !isCleaning else { return }
+        let generation = scanGeneration
+        let scannerRef = scanner
+        trashTask?.cancel()
+        trashTask = Task.detached(priority: .utility) { [weak self] in
+            let size = scannerRef.measureTrash()
+            let disk = scannerRef.readDiskStats(for: FileManager.default.homeDirectoryForCurrentUser)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { [weak self] in
+                guard let self, self.scanGeneration == generation else { return }
+                self.trashSize = size
+                self.diskStats = disk
+            }
+        }
+    }
+
     /// Demo mode never reads the disk. It plays back the sample items instead.
     private func runDemoScan(_ generation: Int) {
         for (index, place) in ["Sniffing app caches…", "Sniffing developer leftovers…", "Sniffing Downloads…"].enumerated() {
@@ -203,7 +223,7 @@ final class AppViewModel: ObservableObject {
             self.apply(ScanResult(
                 diskStats: DemoData.disk,
                 items: DemoData.items.filter { !self.demoEaten.contains($0.id) },
-                trashBytes: 1_300_000_000 + eaten.reduce(0) { $0 + $1.sizeBytes },
+                trashSize: .measured(1_300_000_000 + eaten.reduce(0) { $0 + $1.sizeBytes }),
                 skippedProtectedFolders: 0, scannedAt: Date(), wasCancelled: false
             ))
         }

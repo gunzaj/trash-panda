@@ -96,6 +96,14 @@ open -n -a TrashPanda --args --demo
 
 TrashPanda works right out of the box without special permissions. If macOS hides a protected folder inside `~/Library`, TrashPanda skips it quietly and shows an optional link to **System Settings → Privacy & Security → Full Disk Access** if you want to include it.
 
+**The Trash is one of those protected folders.** Without Full Disk Access the Trash card says **Locked** instead of a size. To see the size:
+
+1. Click **Let him look** on the Trash card.
+2. Turn on **TrashPanda** in the list. If it isn't there, click **+** and pick it from Applications.
+3. Quit and reopen TrashPanda.
+
+This free build isn't notarized, so macOS may ask you to do this again after an update.
+
 ---
 
 ## Design

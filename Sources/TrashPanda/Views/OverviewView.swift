@@ -113,7 +113,7 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("macOS kept him out of \(viewModel.skippedProtectedFolders) \(viewModel.skippedProtectedFolders == 1 ? "folder" : "folders")")
                     .font(.system(size: 13, weight: .semibold))
-                Text("Optional. Turn on Full Disk Access if you want those checked too.")
+                Text("Optional. Turn on Full Disk Access if you want those checked too, then reopen TrashPanda.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }

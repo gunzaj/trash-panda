@@ -266,11 +266,25 @@ struct DiskStats: Sendable {
     static let empty = DiskStats(volumeName: "Macintosh HD", totalBytes: 0, freeBytes: 0)
 }
 
+/// What TrashPanda knows about the Trash. "Couldn't look" must never read as "empty".
+enum TrashSize: Equatable, Sendable {
+    /// Nobody has looked yet.
+    case unknown
+    /// macOS refused. Reading the Trash needs Full Disk Access.
+    case locked
+    case measured(Int64)
+
+    var bytes: Int64? {
+        if case .measured(let bytes) = self { return bytes }
+        return nil
+    }
+}
+
 /// Complete result of one disk scan.
 struct ScanResult: Sendable {
     let diskStats: DiskStats
     let items: [CleanupItem]
-    let trashBytes: Int64
+    let trashSize: TrashSize
     let skippedProtectedFolders: Int
     let scannedAt: Date
     /// True when the user pressed Cancel before the scan finished. Partial results are discarded.
