@@ -91,3 +91,48 @@ jobs:
             tour.log
             shots
           retention-days: 7
+
+  # A double-clickable demo for people without developer tools. Sample data only.
+  demo-app:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          ./build-app.sh < /dev/null
+          osascript -e 'quit app "TrashPanda"' || true
+          swift build -c release --arch arm64 --arch x86_64
+
+      - name: Package TrashPanda Demo
+        run: |
+          APP="dmg/TrashPanda Demo.app"
+          mkdir dmg && cp -R TrashPanda.app "$APP"
+          cp "$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/TrashPanda" "$APP/Contents/MacOS/TrashPanda"
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :TrashPandaDemo bool true" -c "Set :CFBundleIdentifier com.gunzaj.trashpanda.demo" \
+            -c "Set :CFBundleName TrashPanda Demo" -c "Set :CFBundleDisplayName TrashPanda Demo" "$PLIST"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          lipo -archs "$APP/Contents/MacOS/TrashPanda"
+          cmp Resources/AppIcon.png "$APP/Contents/Resources/TrashPandaMascot.png" && echo "Logo is the original file"
+          hdiutil create -volname "TrashPanda Demo" -srcfolder dmg -ov -format UDZO TrashPanda-Demo.dmg
+
+      - name: Open it from the disk image, like a person would
+        run: |
+          hdiutil attach TrashPanda-Demo.dmg
+          open "/Volumes/TrashPanda Demo/TrashPanda Demo.app"
+          sleep 12
+          pgrep -fl "TrashPanda Demo.app" && echo "DEMO RUNNING"
+          screencapture -x demo.png
+          sips -s format jpeg -s formatOptions 70 --resampleWidth 1500 demo.png --out demo.jpg >/dev/null
+          echo "@@SHOT demo-app"; base64 -i demo.jpg | fold -w 4000; echo "@@END"
+
+      - name: Upload the demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrashPanda-Demo
+          path: TrashPanda-Demo.dmg
+          if-no-files-found: error
+          retention-days: 30

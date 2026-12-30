@@ -3,7 +3,9 @@ import Foundation
 /// Sample junk for `--demo`. Lets anyone play with the app, and lets CI photograph it, without scanning
 /// or moving a single real file: in demo mode the scanner and the cleaner are never called.
 enum DemoData {
+    /// "TrashPanda Demo.app" carries a flag in its Info.plist, so it's a demo however it is opened.
     static let isEnabled = CommandLine.arguments.contains("--demo")
+        || Bundle.main.object(forInfoDictionaryKey: "TrashPandaDemo") as? Bool == true
 
     private static let mb: Int64 = 1_000_000
 
