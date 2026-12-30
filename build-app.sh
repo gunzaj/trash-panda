@@ -6,7 +6,7 @@ cd "$SCRIPT_DIR"
 
 APP_NAME="TrashPanda"
 BUNDLE_ID="com.gunzaj.trashpanda"
-VERSION="1.0.0"
+VERSION="1.0.1"
 APP_BUNDLE="$SCRIPT_DIR/${APP_NAME}.app"
 
 echo "==> Checking Swift toolchain..."
