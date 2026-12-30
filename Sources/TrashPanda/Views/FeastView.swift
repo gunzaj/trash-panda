@@ -113,7 +113,8 @@ struct FeastView: View {
                 if ready { stage.printReceipt(sounds: viewModel.sounds) }
             }
         }
-        .background(TPTheme.blazeDeep)
+        // Same color as the scene's top edge, so a thud doesn't show a seam
+        .background(Logo.edges.left.first ?? TPTheme.blazeDeep)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
