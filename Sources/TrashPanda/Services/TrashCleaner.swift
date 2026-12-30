@@ -49,7 +49,7 @@ struct TrashCleaner: Sendable {
         let home = fm.homeDirectoryForCurrentUser.standardizedFileURL
         let homeResolvedPath = home.resolvingSymlinksInPath().standardizedFileURL.path
 
-        var movedCount = 0
+        var movedIDs: Set<String> = []
         var freedBytes: Int64 = 0
         var failures: [CleanFailure] = []
 
@@ -96,7 +96,7 @@ struct TrashCleaner: Sendable {
 
             do {
                 try fm.trashItem(at: target, resultingItemURL: nil)
-                movedCount += 1
+                movedIDs.insert(item.id)
                 freedBytes += item.sizeBytes
             } catch {
                 failures.append(CleanFailure(title: item.title, reason: error.localizedDescription))
@@ -104,7 +104,7 @@ struct TrashCleaner: Sendable {
         }
 
         return CleanResult(
-            movedCount: movedCount,
+            movedIDs: movedIDs,
             freedBytes: freedBytes,
             failures: failures
         )

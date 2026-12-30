@@ -1,116 +1,103 @@
 import AppKit
 import SwiftUI
 
-/// Cohesive indie-Mac palette & tactile UI modifiers (adaptive Light & Dark mode).
+/// TrashPanda's palette, type and shared controls. The rules behind them live in DESIGN.md.
 enum TPTheme {
-    // MARK: - Accent Palette
+    private static func adaptive(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? ns(dark, darkAlpha)
+                : ns(light, lightAlpha)
+        })
+    }
 
-    /// Electric Emerald — Safe Snacks
-    static let emerald = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.10, green: 0.80, blue: 0.52, alpha: 1.0)
-            : NSColor(srgbRed: 0.04, green: 0.60, blue: 0.40, alpha: 1.0)
-    })
+    private static func ns(_ hex: UInt32, _ alpha: CGFloat) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
 
-    /// Electric Lime — Raccoon Eye Glow
-    static let electricLime = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.55, green: 0.90, blue: 0.18, alpha: 1.0)
-            : NSColor(srgbRed: 0.36, green: 0.66, blue: 0.08, alpha: 1.0)
-    })
+    static func fixed(_ hex: UInt32, _ alpha: CGFloat = 1) -> Color {
+        Color(nsColor: ns(hex, alpha))
+    }
 
-    /// Vivid Caution Amber — Chewy / Sniff First
-    static let amber = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.98, green: 0.68, blue: 0.16, alpha: 1.0)
-            : NSColor(srgbRed: 0.83, green: 0.48, blue: 0.04, alpha: 1.0)
-    })
+    // MARK: Brand, sampled from the app icon. Same in light and dark.
 
-    /// Crisp Cobalt-Indigo — Not Food (Personal Files)
-    static let indigo = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.45, green: 0.54, blue: 0.98, alpha: 1.0)
-            : NSColor(srgbRed: 0.28, green: 0.35, blue: 0.85, alpha: 1.0)
-    })
+    static let blaze = fixed(0xFF7A00)
+    static let blazeDeep = fixed(0xE85D00)
+    static let soot = fixed(0x171314)
+    static let bone = fixed(0xFFF8F0)
 
-    /// Neutral Slate — Used (Other) disk segment
-    static let slateBar = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.38, green: 0.43, blue: 0.52, alpha: 1.0)
-            : NSColor(srgbRed: 0.56, green: 0.61, blue: 0.69, alpha: 1.0)
-    })
+    // MARK: Safety colors. Fills carry soot text; the *Text versions are for type on a card.
 
-    // MARK: - Adaptive Surfaces
+    static let acid = fixed(0x8CF01E)
+    static let mustard = fixed(0xFFCB1F)
+    static let sky = fixed(0x8FB4FF)
 
-    static let canvasBackground = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.085, green: 0.095, blue: 0.115, alpha: 1.0)
-            : NSColor(srgbRed: 0.960, green: 0.966, blue: 0.976, alpha: 1.0)
-    })
+    static let acidText = adaptive(light: 0x2F7A00, dark: 0x8CF01E)
+    static let mustardText = adaptive(light: 0x8A5A00, dark: 0xFFCB1F)
+    static let skyText = adaptive(light: 0x2B55C4, dark: 0x8FB4FF)
+    static let dangerText = adaptive(light: 0xC22412, dark: 0xFF7B66)
 
-    static let sidebarBackground = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.068, green: 0.076, blue: 0.094, alpha: 1.0)
-            : NSColor(srgbRed: 0.928, green: 0.937, blue: 0.952, alpha: 1.0)
-    })
+    // MARK: Surfaces
 
-    static let headerBackground = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.100, green: 0.112, blue: 0.136, alpha: 1.0)
-            : NSColor(srgbRed: 0.985, green: 0.988, blue: 0.994, alpha: 1.0)
-    })
+    static let canvasBackground = adaptive(light: 0xEFEDEB, dark: 0x141112)
+    static let sidebarBackground = adaptive(light: 0xE5E2DF, dark: 0x0E0C0D)
+    static let headerBackground = adaptive(light: 0xF8F7F6, dark: 0x1A1718)
+    static let cardSurface = adaptive(light: 0xFFFFFF, dark: 0x211D1E)
+    static let cardHoverSurface = adaptive(light: 0xFFFFFF, dark: 0x2A2526)
+    static let subtleSurface = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09)
+    static let cardBorder = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.09)
+    static let cardHoverBorder = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.30, darkAlpha: 0.28)
+    static let divider = adaptive(light: 0x171314, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.08)
+    /// Soot in light mode, bone in dark.
+    static let ink = adaptive(light: 0x171314, dark: 0xF6F1ED)
+    static let slateBar = adaptive(light: 0xA39C99, dark: 0x5C5557)
 
-    static let cardSurface = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.125, green: 0.140, blue: 0.170, alpha: 1.0)
-            : NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)
-    })
+    static let blazeGradient = LinearGradient(colors: [blaze, blazeDeep], startPoint: .top, endPoint: .bottom)
 
-    static let cardHoverSurface = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.150, green: 0.168, blue: 0.204, alpha: 1.0)
-            : NSColor(srgbRed: 0.990, green: 0.994, blue: 1.0, alpha: 1.0)
-    })
-
-    static let subtleSurface = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.16, green: 0.18, blue: 0.22, alpha: 0.72)
-            : NSColor(srgbRed: 0.93, green: 0.94, blue: 0.96, alpha: 0.90)
-    })
-
-    static let cardBorder = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.085)
-            : NSColor(srgbRed: 0.08, green: 0.12, blue: 0.20, alpha: 0.085)
-    })
-
-    static let cardHoverBorder = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.18)
-            : NSColor(srgbRed: 0.08, green: 0.12, blue: 0.20, alpha: 0.18)
-    })
-
-    static let divider = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.08)
-            : NSColor(srgbRed: 0.08, green: 0.12, blue: 0.20, alpha: 0.09)
-    })
-
-    /// Rich midnight-graphite hero card (works cleanly in both Light & Dark mode).
-    static let heroGradient = LinearGradient(
-        colors: [
-            Color(red: 0.085, green: 0.105, blue: 0.135),
-            Color(red: 0.115, green: 0.145, blue: 0.185)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    static let heroEmerald = Color(red: 0.16, green: 0.86, blue: 0.56)
-    static let heroLime = Color(red: 0.62, green: 0.94, blue: 0.24)
+    static let spring = Animation.spring(response: 0.34, dampingFraction: 0.68)
 }
 
-// MARK: - Tactile Hover Modifiers
+enum TPFont {
+    /// Fat street-poster type for headlines and big numbers.
+    static func poster(_ size: CGFloat) -> Font {
+        Font.system(size: size, weight: .black).width(.compressed)
+    }
+
+    static func title(_ size: CGFloat) -> Font {
+        Font.system(size: size, weight: .heavy).width(.condensed)
+    }
+}
+
+/// System-level motion preference. Everything that moves checks this first.
+enum Motion {
+    static var reduced: Bool {
+        #if DEBUG
+        // GitHub's Macs have Reduce Motion on. The photo tour needs to see the animations too.
+        if ProcessInfo.processInfo.environment["TRASHPANDA_MOTION"] != nil { return false }
+        #endif
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+}
+
+func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+    min(high, max(low, value))
+}
+
+/// Runs a main-actor closure after a delay.
+@MainActor
+func after(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
+    Task { @MainActor in
+        try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+        action()
+    }
+}
+
+// MARK: - Hover
 
 /// Lightweight hover state using ObservableObject (avoids SwiftUIMacros @State plugin requirement in CLT-only builds).
 final class HoverState: ObservableObject {
@@ -119,7 +106,7 @@ final class HoverState: ObservableObject {
 
 struct HoverCardModifier: ViewModifier {
     var accent: Color? = nil
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = 16
     @StateObject private var hover = HoverState()
 
     func body(content: Content) -> some View {
@@ -128,30 +115,22 @@ struct HoverCardModifier: ViewModifier {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(
-                        hover.isHovered
-                            ? (accent?.opacity(0.45) ?? TPTheme.cardHoverBorder)
-                            : (accent?.opacity(0.20) ?? TPTheme.cardBorder),
-                        lineWidth: 1
-                    )
-            )
-            .shadow(
-                color: Color.black.opacity(hover.isHovered ? 0.12 : 0.05),
-                radius: hover.isHovered ? 10 : 4,
-                x: 0,
-                y: hover.isHovered ? 4 : 1
+                    .stroke(borderColor, lineWidth: hover.isHovered && accent != nil ? 2 : 1)
             )
             .animation(.easeOut(duration: 0.15), value: hover.isHovered)
-            .onHover { hovering in
-                hover.isHovered = hovering
-            }
+            .onHover { hover.isHovered = $0 }
+    }
+
+    private var borderColor: Color {
+        guard hover.isHovered else { return TPTheme.cardBorder }
+        return accent ?? TPTheme.cardHoverBorder
     }
 }
 
 struct HoverRowModifier: ViewModifier {
     var isSelected: Bool = false
-    var accent: Color = TPTheme.emerald
-    var cornerRadius: CGFloat = 10
+    var accent: Color = TPTheme.acid
+    var cornerRadius: CGFloat = 11
     @StateObject private var hover = HoverState()
 
     func body(content: Content) -> some View {
@@ -162,100 +141,146 @@ struct HoverRowModifier: ViewModifier {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1)
+                    .stroke(isSelected ? accent : Color.clear, lineWidth: 2)
             )
             .animation(.easeOut(duration: 0.12), value: hover.isHovered)
             .animation(.easeOut(duration: 0.12), value: isSelected)
-            .onHover { hovering in
-                hover.isHovered = hovering
-            }
+            .onHover { hover.isHovered = $0 }
     }
 
     private var backgroundColor: Color {
-        if isSelected {
-            return accent.opacity(0.13)
-        }
-        if hover.isHovered {
-            return TPTheme.subtleSurface
-        }
-        return Color.clear
-    }
-
-    private var borderColor: Color {
-        if isSelected {
-            return accent.opacity(0.32)
-        }
-        if hover.isHovered {
-            return TPTheme.cardBorder
-        }
-        return Color.clear
+        if isSelected { return TPTheme.cardSurface }
+        return hover.isHovered ? TPTheme.subtleSurface : Color.clear
     }
 }
 
 extension View {
-    func tpHoverCard(accent: Color? = nil, cornerRadius: CGFloat = 14) -> some View {
+    func tpHoverCard(accent: Color? = nil, cornerRadius: CGFloat = 16) -> some View {
         modifier(HoverCardModifier(accent: accent, cornerRadius: cornerRadius))
     }
 
-    func tpHoverRow(isSelected: Bool = false, accent: Color = TPTheme.emerald, cornerRadius: CGFloat = 10) -> some View {
+    func tpHoverRow(isSelected: Bool = false, accent: Color = TPTheme.acid, cornerRadius: CGFloat = 11) -> some View {
         modifier(HoverRowModifier(isSelected: isSelected, accent: accent, cornerRadius: cornerRadius))
     }
 }
 
-// MARK: - Reusable Micro-Components
+// MARK: - Buttons
 
-/// Teenage Engineering-inspired angled caution-stripe accent bar.
-struct CautionStripeBar: View {
-    let color: Color
-    var width: CGFloat = 6
+/// A chunky key with a solid lower edge. It physically drops when pressed.
+struct ChunkyButtonStyle: ButtonStyle {
+    enum Kind {
+        case soot, acid, card, onBlaze
+    }
 
-    var body: some View {
-        Canvas { context, size in
-            let stripeWidth: CGFloat = 6
-            let spacing: CGFloat = 12
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.opacity(0.24)))
+    var kind: Kind = .card
+    var large = false
+    /// Custom styles don't dim themselves, so callers pass the disabled state in.
+    var dimmed = false
 
-            var y: CGFloat = -size.width
-            while y < size.height + size.width {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addLine(to: CGPoint(x: size.width, y: y + size.width))
-                path.addLine(to: CGPoint(x: size.width, y: y + size.width + stripeWidth))
-                path.addLine(to: CGPoint(x: 0, y: y + stripeWidth))
-                path.closeSubpath()
-                context.fill(path, with: .color(color))
-                y += spacing
-            }
-        }
-        .frame(width: width)
+    func makeBody(configuration: Configuration) -> some View {
+        ChunkyButtonBody(label: configuration.label, pressed: configuration.isPressed, kind: kind, large: large, dimmed: dimmed)
     }
 }
 
-/// Crisp capsule safety badge shared across Overview, Lists, Inspector, and Confirmation sheet.
+private struct ChunkyButtonBody<Label: View>: View {
+    let label: Label
+    let pressed: Bool
+    let kind: ChunkyButtonStyle.Kind
+    let large: Bool
+    let dimmed: Bool
+    @StateObject private var hover = HoverState()
+
+    private var edge: CGFloat { large ? 4 : 3 }
+
+    private var face: Color {
+        switch kind {
+        case .soot: return TPTheme.soot
+        case .acid: return TPTheme.acid
+        case .card: return TPTheme.cardSurface
+        case .onBlaze: return TPTheme.bone
+        }
+    }
+
+    private var side: Color {
+        switch kind {
+        case .soot: return .black.opacity(0.5)
+        case .acid: return TPTheme.fixed(0x4C8F05)
+        case .card: return TPTheme.cardHoverBorder
+        case .onBlaze: return TPTheme.fixed(0xBFAFA2)
+        }
+    }
+
+    private var ink: Color {
+        switch kind {
+        case .soot: return TPTheme.bone
+        case .acid, .onBlaze: return TPTheme.soot
+        case .card: return Color.primary
+        }
+    }
+
+    private var drop: CGFloat {
+        if pressed { return edge }
+        return hover.isHovered && !dimmed ? -1 : 0
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        label
+            .font(.system(size: large ? 15 : 13, weight: .bold))
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .padding(.horizontal, large ? 20 : 13)
+            .padding(.vertical, large ? 12 : 7)
+            .background(shape.fill(face))
+            .overlay(shape.stroke(kind == .card ? TPTheme.cardBorder : Color.clear, lineWidth: 1))
+            .offset(y: drop)
+            .background(shape.fill(side).offset(y: edge))
+            .padding(.bottom, edge)
+            .compositingGroup()
+            .opacity(dimmed ? 0.42 : 1)
+            .contentShape(Rectangle())
+            .animation(.spring(response: 0.18, dampingFraction: 0.6), value: pressed)
+            .animation(.easeOut(duration: 0.12), value: hover.isHovered)
+            .onHover { hover.isHovered = $0 }
+    }
+}
+
+// MARK: - Small shared pieces
+
+/// Solid safety label. Color is never the only signal: the words are always there.
 struct SafetyPill: View {
     let safety: SafetyLevel
 
     var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(safety.color)
-                .frame(width: 6, height: 6)
-            Text(safety.label)
-                .font(.caption.weight(.semibold))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3.5)
-        .background(safety.badgeBackground)
-        .foregroundStyle(safety.color)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(safety.color.opacity(0.25), lineWidth: 0.75)
-        )
+        Text(safety.label)
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(TPTheme.soot)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(safety.color)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
-/// Subtle proportional horizontal bar showing how big an item is compared to the biggest item in view.
+/// Item icon on a solid safety-colored tile.
+struct ItemTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 32
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.44, weight: .bold))
+            .foregroundStyle(TPTheme.soot)
+            .frame(width: size, height: size)
+            .background(color)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+    }
+}
+
+/// How big an item is next to the biggest one in view.
 struct ProportionalSizeBar: View {
     let bytes: Int64
     let maxBytes: Int64
@@ -270,12 +295,10 @@ struct ProportionalSizeBar: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Capsule()
-                .fill(color.opacity(0.14))
-            Capsule()
-                .fill(color.opacity(0.85))
-                .frame(width: width * fraction)
+            Capsule().fill(TPTheme.subtleSurface)
+            Capsule().fill(color).frame(width: width * fraction)
         }
         .frame(width: width, height: height)
+        .accessibilityHidden(true)
     }
 }

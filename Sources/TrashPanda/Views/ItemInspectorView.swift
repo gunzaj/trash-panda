@@ -17,18 +17,11 @@ struct ItemInspectorView: View {
                     // Header Card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .top, spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(item.safety.color.opacity(0.14))
-                                    .frame(width: 44, height: 44)
-                                Image(systemName: item.systemImage)
-                                    .font(.title3.weight(.semibold))
-                                    .foregroundStyle(item.safety.color)
-                            }
+                            ItemTile(symbol: item.systemImage, color: item.safety.color, size: 46)
 
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(item.title)
-                                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                                    .font(TPFont.title(19))
                                     .fixedSize(horizontal: false, vertical: true)
                                 SafetyPill(safety: item.safety)
                             }
@@ -39,21 +32,19 @@ struct ItemInspectorView: View {
 
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("SIZE ON SSD")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .tracking(0.8)
+                                Text("Size on disk")
+                                    .font(.system(size: 12))
                                     .foregroundStyle(.secondary)
                                 Text(item.formattedSize)
-                                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                                    .font(TPFont.poster(36))
                                     .monospacedDigit()
                             }
 
                             Spacer()
 
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("LAST CHANGED")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .tracking(0.8)
+                                Text("Last changed")
+                                    .font(.system(size: 12))
                                     .foregroundStyle(.secondary)
                                 Text(item.formattedLastModified)
                                     .font(.callout.weight(.medium))
@@ -66,10 +57,8 @@ struct ItemInspectorView: View {
 
                     // Panda Safety Inspection — 3 Visual Status Tiles
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("PANDA SAFETY INSPECTION")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(0.9)
-                            .foregroundStyle(.secondary)
+                        Text("Panda safety inspection")
+                            .font(TPFont.title(16))
 
                         HStack(spacing: 8) {
                             statusTile(
@@ -86,8 +75,8 @@ struct ItemInspectorView: View {
                             )
                             statusTile(
                                 label: "Undo in Trash?",
-                                value: item.allowsTrash ? "YES" : "GUIDED",
-                                tint: item.allowsTrash ? TPTheme.emerald : TPTheme.amber,
+                                value: item.allowsTrash ? "Yes" : "Guided",
+                                tint: item.allowsTrash ? TPTheme.acid : TPTheme.mustard,
                                 icon: item.allowsTrash ? "arrow.uturn.backward.circle.fill" : "terminal.fill"
                             )
                         }
@@ -95,16 +84,12 @@ struct ItemInspectorView: View {
 
                     // Plain-English Explanation Cards
                     explanationCard(
-                        kicker: "WHAT IS THIS?",
-                        icon: "questionmark.circle.fill",
-                        tint: item.safety.color,
+                        title: "What is this?",
                         text: item.whatIsThis
                     )
 
                     explanationCard(
-                        kicker: "WHAT HAPPENS IF I TOSS IT?",
-                        icon: "trash.circle.fill",
-                        tint: item.safety.color,
+                        title: "What happens if I toss it?",
                         text: item.whatHappensIfDeleted
                     )
 
@@ -112,7 +97,7 @@ struct ItemInspectorView: View {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "lightbulb.fill")
                                 .font(.caption)
-                                .foregroundStyle(TPTheme.amber)
+                                .foregroundStyle(TPTheme.mustardText)
                                 .padding(.top, 2)
                             Text(note)
                                 .font(.caption)
@@ -120,11 +105,11 @@ struct ItemInspectorView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(12)
-                        .background(TPTheme.amber.opacity(0.09))
+                        .background(TPTheme.cardSurface)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(TPTheme.amber.opacity(0.25), lineWidth: 1)
+                                .stroke(TPTheme.cardBorder, lineWidth: 1)
                         )
                     }
 
@@ -132,15 +117,13 @@ struct ItemInspectorView: View {
                     if let command = item.guidedCommand {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("SAFE TERMINAL COMMAND")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(TPTheme.amber)
+                                Text("Safe Terminal command")
+                                    .font(TPFont.title(16))
                                 Spacer()
                                 if viewModel.copiedCommandMessage != nil {
                                     Text("Copied!")
-                                        .font(.caption2.weight(.bold))
-                                        .foregroundStyle(TPTheme.emerald)
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(TPTheme.acidText)
                                 }
                             }
 
@@ -155,23 +138,19 @@ struct ItemInspectorView: View {
                             Button {
                                 viewModel.copyGuidedCommand(for: item)
                             } label: {
-                                Label("Copy Command", systemImage: "doc.on.doc")
+                                Label("Copy command", systemImage: "doc.on.doc")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(TPTheme.amber)
-                            .controlSize(.regular)
+                            .buttonStyle(ChunkyButtonStyle(kind: .acid))
                         }
                         .padding(12)
-                        .tpHoverCard(accent: TPTheme.amber, cornerRadius: 12)
+                        .tpHoverCard()
                     }
 
                     // Monospace Location Pill + Actions
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("LOCATION ON DISK")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(0.9)
-                            .foregroundStyle(.secondary)
+                        Text("Where it lives")
+                            .font(TPFont.title(16))
 
                         Text(item.displayPath)
                             .font(.system(size: 11, design: .monospaced))
@@ -188,11 +167,9 @@ struct ItemInspectorView: View {
                                 viewModel.revealInFinder(item)
                             } label: {
                                 Label("Show in Finder", systemImage: "folder")
-                                    .font(.caption.weight(.medium))
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.regular)
+                            .buttonStyle(ChunkyButtonStyle())
 
                             Button {
                                 NSPasteboard.general.clearContents()
@@ -202,11 +179,9 @@ struct ItemInspectorView: View {
                                     copyState.copiedPath = false
                                 }
                             } label: {
-                                Label(copyState.copiedPath ? "Copied" : "Copy Path", systemImage: copyState.copiedPath ? "checkmark" : "doc.on.doc")
-                                    .font(.caption.weight(.medium))
+                                Label(copyState.copiedPath ? "Copied" : "Copy path", systemImage: copyState.copiedPath ? "checkmark" : "doc.on.doc")
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.regular)
+                            .buttonStyle(ChunkyButtonStyle())
                         }
                     }
 
@@ -218,14 +193,11 @@ struct ItemInspectorView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle.fill")
-                                Text(isSelected ? "Picked for Trash (Click to Undo)" : "Pick for Trash (\(item.formattedSize))")
-                                    .font(.callout.weight(.semibold))
+                                Text(isSelected ? "In the can. Take it back?" : "Feed him this (\(item.formattedSize))")
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(isSelected ? TPTheme.slateBar : item.safety.color)
-                        .controlSize(.large)
+                        .buttonStyle(ChunkyButtonStyle(kind: isSelected ? .card : .acid, large: true))
                     }
                 }
                 .padding(18)
@@ -234,10 +206,10 @@ struct ItemInspectorView: View {
         } else {
             VStack(spacing: 10) {
                 Spacer()
-                PandaMascotView(size: 52, mood: .ready, showBadge: false)
-                Text("Select an item to inspect")
+                LogoTile(size: 72)
+                Text("Point at something")
                     .font(.headline)
-                Text("TrashPanda explains what each folder is and whether tossing it is safe.")
+                Text("He'll tell you what it is and what happens if you toss it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -251,68 +223,58 @@ struct ItemInspectorView: View {
 
     private func breaksStatus(for item: CleanupItem) -> (String, Color, String) {
         if !item.allowsTrash {
-            return ("NO", TPTheme.emerald, "checkmark.shield.fill")
+            return ("No", TPTheme.acid, "checkmark.shield.fill")
         }
         switch item.safety {
         case .safe:
-            return ("NO", TPTheme.emerald, "checkmark.circle.fill")
+            return ("No", TPTheme.acid, "checkmark.circle.fill")
         case .checkFirst:
-            return ("CHECK", TPTheme.amber, "exclamationmark.triangle.fill")
+            return ("Check first", TPTheme.mustard, "exclamationmark.triangle.fill")
         case .personal:
-            return ("NO", TPTheme.indigo, "doc.fill")
+            return ("No", TPTheme.sky, "doc.fill")
         }
     }
 
     private func rebuildsStatus(for item: CleanupItem) -> (String, Color, String) {
         if !item.allowsTrash {
-            return ("AUTO", TPTheme.emerald, "arrow.triangle.2.circlepath")
+            return ("Yes", TPTheme.acid, "arrow.triangle.2.circlepath")
         }
         switch item.safety {
         case .safe:
-            return ("YES", TPTheme.emerald, "arrow.triangle.2.circlepath")
+            return ("Yes", TPTheme.acid, "arrow.triangle.2.circlepath")
         case .checkFirst:
-            return ("RE-DL", TPTheme.amber, "arrow.down.circle.fill")
+            return ("Re-download", TPTheme.mustard, "arrow.down.circle.fill")
         case .personal:
-            return ("NO", TPTheme.indigo, "hand.raised.fill")
+            return ("No", TPTheme.sky, "hand.raised.fill")
         }
     }
 
     private func statusTile(label: String, value: String, tint: Color, icon: String) -> some View {
         VStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(tint)
+                .font(.system(size: 15, weight: .bold))
             Text(value)
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(tint)
+                .font(TPFont.title(15))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
-        .background(tint.opacity(0.09))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(tint.opacity(0.24), lineWidth: 1)
-        )
+        .foregroundStyle(TPTheme.soot)
+        .background(tint)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
-    private func explanationCard(kicker: String, icon: String, tint: Color, text: String) -> some View {
+    private func explanationCard(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.caption2)
-                    .foregroundStyle(tint)
-                Text(kicker)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(.secondary)
-            }
+            Text(title)
+                .font(TPFont.title(16))
             Text(text)
                 .font(.callout)
                 .foregroundStyle(.primary)

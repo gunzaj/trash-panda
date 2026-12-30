@@ -1,0 +1,138 @@
+name: Build check & screenshots
+
+# Compiles the app on a real Mac and photographs every screen using sample data.
+# Read-only: this workflow can't publish releases or push commits.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        # Optimized like a release, plus the photo tour that release builds leave out
+        run: swift build -c release -Xswiftc -DDEBUG 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+
+      - name: Assemble a preview app
+        # A real bundle, so AppKit gives it a proper window and it can load the logo
+        run: |
+          mkdir -p shots Preview.app/Contents/MacOS Preview.app/Contents/Resources
+          cp .build/release/TrashPanda Preview.app/Contents/MacOS/TrashPanda
+          cp Resources/AppIcon.png Preview.app/Contents/Resources/TrashPandaMascot.png
+          printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>TrashPanda</string><key>CFBundleIdentifier</key><string>com.gunzaj.trashpanda.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>' > Preview.app/Contents/Info.plist
+          cat > tour.sh <<'EOF'
+          "$PWD/Preview.app/Contents/MacOS/TrashPanda" "$@" >> tour.log 2>&1 &
+          PID=$!
+          for i in $(seq 75); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then
+            echo "Tour did not finish. Main thread was here:"
+            sample $PID 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-190 || true
+            kill -9 $PID
+            exit 1
+          fi
+          wait $PID
+          EOF
+
+      # GitHub's Intel Macs have no graphics card, so they only check that the app compiles.
+      - name: Photograph every screen (sample data, no real files)
+        if: ${{ !contains(matrix.os, 'intel') }}
+        timeout-minutes: 4
+        run: |
+          TRASHPANDA_MOTION=1 TRASHPANDA_TOUR="$PWD/shots" bash tour.sh --demo
+          cat tour.log
+          ! grep "CLICKS FAIL" tour.log
+
+      - name: Scan and trash one planted file for real
+        if: ${{ !contains(matrix.os, 'intel') }}
+        timeout-minutes: 4
+        run: |
+          CACHES="$HOME/Library/Caches"
+          mkdir -p "$CACHES/com.example.junkdrawer" "$CACHES/com.example.keepme"
+          head -c 90000000 /dev/urandom > "$CACHES/com.example.junkdrawer/blob"
+          head -c 60000000 /dev/urandom > "$CACHES/com.example.keepme/blob"
+          TRASHPANDA_TOUR="$PWD/shots" TRASHPANDA_PLANTED=com.example.junkdrawer bash tour.sh
+          grep "REAL PASS" tour.log
+          test ! -e "$CACHES/com.example.junkdrawer"
+          test -e "$CACHES/com.example.keepme/blob" && echo "The other cache was left alone"
+
+      - name: Show the photos in the log
+        if: ${{ always() && !contains(matrix.os, 'intel') }}
+        run: |
+          cat tour.log; ls -la shots
+          for f in shots/*.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 72 --resampleWidth 1500 "$f" --out /tmp/s.jpg >/dev/null
+            echo "@@SHOT $(basename "$f" .png)"; base64 -i /tmp/s.jpg | fold -w 4000; echo "@@END"
+          done
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ matrix.os }}
+          path: |
+            build.log
+            tour.log
+            shots
+          retention-days: 7
+
+  # A double-clickable demo for people without developer tools. Sample data only.
+  demo-app:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          ./build-app.sh < /dev/null
+          osascript -e 'quit app "TrashPanda"' || true
+          swift build -c release --arch arm64 --arch x86_64
+
+      - name: Package TrashPanda Demo
+        run: |
+          APP="dmg/TrashPanda Demo.app"
+          mkdir dmg && cp -R TrashPanda.app "$APP"
+          cp "$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/TrashPanda" "$APP/Contents/MacOS/TrashPanda"
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :TrashPandaDemo bool true" -c "Set :CFBundleIdentifier com.gunzaj.trashpanda.demo" \
+            -c "Set :CFBundleName TrashPanda Demo" -c "Set :CFBundleDisplayName TrashPanda Demo" "$PLIST"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          lipo -archs "$APP/Contents/MacOS/TrashPanda"
+          cmp Resources/AppIcon.png "$APP/Contents/Resources/TrashPandaMascot.png" && echo "Logo is the original file"
+          hdiutil create -volname "TrashPanda Demo" -srcfolder dmg -ov -format UDZO TrashPanda-Demo.dmg
+
+      - name: Open it from the disk image, like a person would
+        run: |
+          hdiutil attach TrashPanda-Demo.dmg
+          open "/Volumes/TrashPanda Demo/TrashPanda Demo.app"
+          sleep 12
+          pgrep -fl "TrashPanda Demo.app" && echo "DEMO RUNNING"
+          screencapture -x demo.png
+          sips -s format jpeg -s formatOptions 70 --resampleWidth 1500 demo.png --out demo.jpg >/dev/null
+          echo "@@SHOT demo-app"; base64 -i demo.jpg | fold -w 4000; echo "@@END"
+
+      - name: Upload the demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrashPanda-Demo
+          path: TrashPanda-Demo.dmg
+          if-no-files-found: error
+          retention-days: 30

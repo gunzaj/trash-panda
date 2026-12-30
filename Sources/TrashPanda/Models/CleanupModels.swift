@@ -14,7 +14,7 @@ enum SafetyLevel: String, CaseIterable, Identifiable, Sendable, Hashable {
         case .safe:
             return "Safe Snacks"
         case .checkFirst:
-            return "Chewy — Sniff First"
+            return "Chewy"
         case .personal:
             return "Not Food"
         }
@@ -25,25 +25,33 @@ enum SafetyLevel: String, CaseIterable, Identifiable, Sendable, Hashable {
         case .safe:
             return "Rebuilds automatically. Zero tummy aches."
         case .checkFirst:
-            return "Check before tossing — may need re-download."
+            return "Check before tossing. May need a re-download."
         case .personal:
-            return "Your personal files. Hands off — never auto-selected."
+            return "Your personal files. Hands off. Never auto-selected."
         }
     }
 
     var color: Color {
         switch self {
         case .safe:
-            return TPTheme.emerald
+            return TPTheme.acid
         case .checkFirst:
-            return TPTheme.amber
+            return TPTheme.mustard
         case .personal:
-            return TPTheme.indigo
+            return TPTheme.sky
         }
     }
 
-    var badgeBackground: Color {
-        color.opacity(0.14)
+    /// The same signal, dark enough to read as text on a card.
+    var textColor: Color {
+        switch self {
+        case .safe:
+            return TPTheme.acidText
+        case .checkFirst:
+            return TPTheme.mustardText
+        case .personal:
+            return TPTheme.skyText
+        }
     }
 
     var systemImage: String {
@@ -74,6 +82,12 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     case safe
     case checkFirst
     case personal
+    case sniffTest
+    case den
+
+    /// The four places that hold files. Sniff Test and the Den sit below them in the sidebar.
+    static let files: [SidebarSection] = [.overview, .safe, .checkFirst, .personal]
+    static let extras: [SidebarSection] = [.sniffTest, .den]
 
     var id: String { rawValue }
 
@@ -81,8 +95,10 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview: return "Dumpster Dive"
         case .safe: return "Safe Snacks"
-        case .checkFirst: return "Chewy — Sniff First"
+        case .checkFirst: return "Chewy"
         case .personal: return "Not Food"
+        case .sniffTest: return "Sniff Test"
+        case .den: return "The Den"
         }
     }
 
@@ -90,9 +106,11 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     var pandaSubtitle: String {
         switch self {
         case .overview: return "See what the raccoon dug up"
-        case .safe: return "Rebuilds automatically. Zero tummy aches."
-        case .checkFirst: return "Check before tossing — may need re-download."
-        case .personal: return "Your personal files. Hands off — never auto-selected."
+        case .safe: return "Caches and logs. Toss them all and nothing breaks. Your Mac makes new ones when it needs to."
+        case .checkFirst: return "Your Mac won't remake these. You'd have to download or set them up again, so check each one."
+        case .personal: return "Files you made. He'll never suggest tossing them. They're listed so you can see what's big."
+        case .sniffTest: return "One chewy item at a time. Keep it or toss it."
+        case .den: return "Rank, shelf and badges"
         }
     }
 
@@ -102,12 +120,14 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         case .safe: return "checkmark.shield.fill"
         case .checkFirst: return "exclamationmark.triangle.fill"
         case .personal: return "folder.fill"
+        case .sniffTest: return "nose.fill"
+        case .den: return "crown.fill"
         }
     }
 
     var safetyFilter: SafetyLevel? {
         switch self {
-        case .overview: return nil
+        case .overview, .sniffTest, .den: return nil
         case .safe: return .safe
         case .checkFirst: return .checkFirst
         case .personal: return .personal
@@ -266,9 +286,12 @@ struct CleanFailure: Identifiable, Sendable {
 
 /// Outcome of moving selected items to the macOS Trash.
 struct CleanResult: Sendable {
-    let movedCount: Int
+    /// Which items actually made it, so the app never celebrates something that didn't move.
+    let movedIDs: Set<String>
     let freedBytes: Int64
     let failures: [CleanFailure]
+
+    var movedCount: Int { movedIDs.count }
 
     var formattedFreed: String {
         ByteFormat.string(from: freedBytes)

@@ -18,7 +18,7 @@ Most Mac cleaners either hide everything behind a scary one-click **"Clean Now"*
 **TrashPanda assumes you don't know what a technical folder does—and explains every single item in plain English before anything moves:**
 
 - **Safe Snacks** (green): Temporary caches and build files. Apps recreate them automatically whenever needed. Zero tummy aches.
-- **Chewy — Sniff First** (amber): Old `.dmg`/`.pkg` installers, inactive `node_modules`, Xcode archives, simulator devices, local AI models (Ollama / Hugging Face), and ESP-IDF toolchains. Never auto-selected.
+- **Chewy** (yellow): Old `.dmg`/`.pkg` installers, inactive `node_modules`, Xcode archives, simulator devices, local AI models (Ollama / Hugging Face), and ESP-IDF toolchains. Never auto-selected.
 - **Not Food** (blue): Your own large videos, screen recordings, and archives (> 250 MB). Hands off—never auto-selected.
 
 Every item includes a **Panda Safety Inspection** panel showing:
@@ -28,12 +28,35 @@ Every item includes a **Panda Safety Inspection** panel showing:
 
 ---
 
+## Feeding the raccoon
+
+- **Dumpster Dive:** your Safe Snacks are stickers in the alley. Click one or drag it to the can. Click an empty outline to take something back.
+- **Sniff Test:** Chewy items come up one card at a time, with what each one is and what happens if you toss it. Drag, or press ← to keep and → to toss. ⌘Z takes back the last one.
+- **The Den:** every rank adds something he dragged home to the shelf, from a tin can to a crown. Badges sit below.
+
+Feeding only *picks* an item. Nothing moves until you confirm, and then it goes to the Trash.
+
+The game can't push you into deleting something you need. Rank counts Safe Snacks only, badges also reward reading, keeping and double-checking, and there are no streaks or reminders. Rank and badges are stored on your Mac as sizes and counts, never file names.
+
+Sounds have a switch at the top of the sidebar. With **Reduce Motion** on in macOS, nothing flies.
+
+### Try it without touching your files
+
+Demo mode uses sample junk. It never scans your disk and never moves a file.
+
+```bash
+open -n -a TrashPanda --args --demo
+```
+
+---
+
 ## Safety Guarantees
 
 - **Trash-only removal:** Uses macOS `FileManager.default.trashItem` exclusively—never `rm -rf` or permanent deletion. Everything lands in your Mac's Trash so you can fish it right back out anytime.
 - **Scoped strictly inside `~`:** Never touches `/System`, `/Library`, or system folders, and automatically skips every `com.apple.*` cache, `CloudKit`, and `GeoServices`.
 - **Symlink & iCloud safe:** Measures actual allocated SSD space (`totalFileAllocatedSize`) so cloud-only iCloud files aren't miscounted as local gigabytes, and skips symbolic links during scanning and trashing.
 - **Guided Docker cleanup:** Never blindly deletes a live Docker Desktop virtual disk—gives you a one-click copyable `docker system prune` command instead.
+- **Honest numbers:** The receipt counts only what moved, and reminds you that macOS returns the space once you empty the Trash.
 - **100% offline & private:** No accounts, no telemetry, no network calls.
 
 ---
@@ -72,6 +95,12 @@ Every item includes a **Panda Safety Inspection** panel showing:
 ## Optional: Deeper Scans (Full Disk Access)
 
 TrashPanda works right out of the box without special permissions. If macOS hides a protected folder inside `~/Library`, TrashPanda skips it quietly and shows an optional link to **System Settings → Privacy & Security → Full Disk Access** if you want to include it.
+
+---
+
+## Design
+
+Colors, type, motion and voice rules are in [DESIGN.md](DESIGN.md).
 
 ---
 
