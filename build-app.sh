@@ -31,11 +31,21 @@ fi
 swift --version
 
 echo ""
+# UNIVERSAL=1 builds one app for both Apple Silicon and Intel. That needs full Xcode, so it's off by default.
+ARCH_FLAGS=""
+if [[ "${UNIVERSAL:-}" == "1" ]]; then
+  ARCH_FLAGS="--arch arm64 --arch x86_64"
+fi
+
 echo "==> Building ${APP_NAME} (release)..."
-swift build -c release
+# shellcheck disable=SC2086
+swift build -c release $ARCH_FLAGS
 
 BIN_PATH="$SCRIPT_DIR/.build/release/${APP_NAME}"
-if [[ ! -f "$BIN_PATH" ]]; then
+if [[ -n "$ARCH_FLAGS" ]]; then
+  # shellcheck disable=SC2086
+  BIN_PATH="$(swift build -c release $ARCH_FLAGS --show-bin-path)/${APP_NAME}"
+elif [[ ! -f "$BIN_PATH" ]]; then
   # Fallback for architecture-scoped SwiftPM output paths
   BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
 fi
